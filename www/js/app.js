@@ -228,11 +228,31 @@ function answerBlock(pc, ms) {
 /* ---- Pantalla de acierto con tu referencia ---- */
 // Onda que corre de derecha a izquierda bajo una aguja fija al centro.
 // Devuelve una función que dibuja el instante t (segundos del audio).
-function makeScrollWave(buf, start, dur, mark, label) {
+// Momentos del audio donde domina la nota pc: lista de [inicio, fin] en segundos.
+const occCache = new Map();
+function occurrences(buf, from, to, pc) {
+  const key = `${pc}|${from.toFixed(2)}|${to.toFixed(2)}|${buf.length}|${S().ref}`;
+  if (occCache.has(key)) return occCache.get(key);
+  const H = 0.05, out = [];
+  let cur = null;
+  for (let t = from; t <= to; t += H) {
+    const a = analysis.chromaAt(buf, t, S().ref);
+    const v = a.chroma[pc], top = a.chroma.indexOf(Math.max(...a.chroma));
+    const hit = a.rms > 0.008 && ((top === pc && v >= 0.22) || v >= 0.35);
+    if (hit) { if (cur && t - cur[1] <= 0.1) cur[1] = t; else { cur = [t, t]; out.push(cur); } }
+  }
+  const res = out.filter(([a, b]) => b - a >= 0.1).map(([a, b]) => [a - H / 2, b + H / 2]);
+  occCache.set(key, res);
+  return res;
+}
+
+function makeScrollWave(buf, start, dur, mark, label, pc) {
   const cv = $('hitWave'), WIN = 2.4, STEP = 0.03;          // 2.4 s visibles, una barra cada 30 ms
   const from = Math.max(0, start - WIN / 2), to = Math.min(buf.duration, start + dur + WIN / 2);
   const n = Math.max(1, Math.round((to - from) / STEP));
   const pk = analysis.peaks(buf, from, to, n), mx = Math.max(...pk) || 1;
+  const occ = occurrences(buf, start, start + dur, pc);
+  const inOcc = bt => occ.some(([a, b]) => bt >= a && bt <= b);
   const waveCol = cssColor('--wave'), ink = cssColor('--ink');
   return t => {
     const [w, h, dpr] = sizeCanvas(cv);
@@ -240,6 +260,16 @@ function makeScrollWave(buf, start, dur, mark, label) {
     const g = cv.getContext('2d');
     g.clearRect(0, 0, w, h);
     const cx = w / 2, pxPerSec = w / WIN, bw = Math.max(2 * dpr, STEP * pxPerSec - 2 * dpr), mid = h / 2 + 6 * dpr;
+    // Cada aparición de la nota en el fragmento: franja suave con un punto arriba.
+    for (const [a, b] of occ) {
+      const x0 = cx + (a - t) * pxPerSec, x1 = cx + (b - t) * pxPerSec;
+      if (x1 < 0 || x0 > w) continue;
+      const lit = t >= a && t <= b ? 1 : 0;
+      g.fillStyle = `rgba(111,247,216,${0.1 + lit * 0.18})`;
+      g.beginPath(); g.roundRect(x0, 22 * dpr, Math.max(4 * dpr, x1 - x0), h - 26 * dpr, 6 * dpr); g.fill();
+      g.fillStyle = '#6FF7D8';
+      g.beginPath(); g.arc((x0 + x1) / 2, 24 * dpr, (lit ? 4 : 3) * dpr, 0, Math.PI * 2); g.fill();
+    }
     // Zona de la nota (la aguja que marcaste en el editor).
     if (mark != null) {
       const mxp = cx + (mark - t) * pxPerSec;
@@ -260,7 +290,7 @@ function makeScrollWave(buf, start, dur, mark, label) {
       if (x < -bw || x > w + bw) continue;
       const a = Math.max(2 * dpr, (pk[i] / mx) * (h - 22 * dpr) * 0.5);
       const inFrag = bt >= start && bt <= start + dur;
-      const onMark = mark != null && Math.abs(bt - mark) <= 0.18;
+      const onMark = (mark != null && Math.abs(bt - mark) <= 0.18) || inOcc(bt);
       g.globalAlpha = inFrag ? 1 : 0.35;
       g.fillStyle = onMark ? '#6FF7D8' : bt <= t ? '#9E44CF' : waveCol;
       g.beginPath(); g.roundRect(x - bw / 2, mid - a, bw, a * 2, bw / 2); g.fill();
@@ -311,7 +341,7 @@ async function showHit(c, ms, done) {
   if (has) {
     const start = Math.max(0, +r.ref.start || 0), dur = Math.min(+r.ref.dur || 6, 20, r.buf.duration - start);
     const mark = r.ref.mark != null ? +r.ref.mark : null;
-    const wave = makeScrollWave(r.buf, start, dur, mark, nm(c.pc));
+    const wave = makeScrollWave(r.buf, start, dur, mark, nm(c.pc), c.pc);
     const p = refs.playSegment(r.buf, start, dur);
     const tick = () => {
       if (run !== hitRun) return;
