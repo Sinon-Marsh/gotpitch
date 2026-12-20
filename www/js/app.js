@@ -2,6 +2,7 @@ import { noteName, fullName, midiOf, distToPc } from './notes.js';
 import { play, audio, TIMBRES } from './audio.js';
 import { startMic } from './pitch.js';
 import * as store from './store.js';
+import * as refs from './refs.js';
 
 const $ = id => document.getElementById(id);
 const S = () => store.state.settings;
@@ -182,7 +183,20 @@ function answer(pc) {
     toast(`¡Dominaste ${nm(L)}! Ahora es una nota ancla. Elige la siguiente.`, 5000);
   }
   renderLearnHead();
-  if (ok && S().autoNext && !done) setTimeout(() => { if (answered && location.hash !== '#sing') newRound(); }, 1100);
+  const c = cur;
+  const go = ms => { if (ok && S().autoNext && !done) setTimeout(() => { if (answered && cur === c && location.hash !== '#sing') newRound(); }, ms); };
+  if (ok && S().confirm) confirmHit(c).then(ms => go(ms + 400));
+  else go(1100);
+}
+
+// Confirmación de acierto: tu fragmento de referencia y luego la misma nota.
+async function confirmHit(c) {
+  let r = { ms: 0, ref: null };
+  try { r = await refs.playRef(c.pc); } catch (e) { /* audio ilegible: solo la nota */ }
+  const gap = r.ms ? r.ms / 1000 + 0.35 : 0.15;
+  play([c.midi], { ref: S().ref, timbre: c.timbre, delay: gap });
+  if (r.ref && r.ref.label && cur === c) $('sub').textContent += ` · ♪ ${r.ref.label}`;
+  return gap * 1000 + 1600;
 }
 
 $('kb').addEventListener('click', e => {
@@ -322,13 +336,76 @@ function renderStats() {
 }
 
 /* ================= AJUSTES ================= */
-const FIELDS = ['timbre', 'oMin', 'oMax', 'ref', 'names', 'eraser', 'jump', 'block', 'showAll', 'autoNext'];
+const FIELDS = ['timbre', 'oMin', 'oMax', 'ref', 'names', 'eraser', 'jump', 'confirm', 'block', 'showAll', 'autoNext'];
 for (let o = 1; o <= 7; o++) { $('oMin').add(new Option('Octava ' + o, o)); $('oMax').add(new Option('Octava ' + o, o)); }
 
 function fillSettings() {
   FIELDS.forEach(f => { const el = $(f); if (el.type === 'checkbox') el.checked = !!S()[f]; else el.value = S()[f]; });
   renderNoteGrid();
+  renderRefGrid();
 }
+
+/* Referencias de acierto */
+let refSel = null;
+async function renderRefGrid() {
+  let list;
+  try { list = await refs.allRefs(); }
+  catch (e) { $('refGrid').innerHTML = '<p class="dim">Este navegador no permite guardar audios.</p>'; return; }
+  const by = Object.fromEntries(list.map(r => [r.pc, r]));
+  $('refGrid').innerHTML = [...Array(12).keys()].map(pc => {
+    const r = by[pc], has = r && r.blob;
+    const txt = r && r.label ? r.label : has ? 'con audio' : 'sin referencia';
+    return `<button data-pc="${pc}" class="${has ? 'has' : ''} ${pc === refSel ? 'sel' : ''}"><b>${esc(nm(pc))}</b><span>${esc(txt)}</span></button>`;
+  }).join('');
+}
+async function openRef(pc) {
+  refSel = pc;
+  let r = null;
+  try { r = await refs.getRef(pc); } catch (e) { /* sin IndexedDB */ }
+  r = r || {};
+  $('refEd').hidden = false;
+  $('refTitle').textContent = 'Referencia de ' + nm(pc);
+  $('refLabel').value = r.label || '';
+  $('refStart').value = r.start ?? 0;
+  $('refDur').value = r.dur ?? 6;
+  $('refFileName').textContent = r.fileName || 'Sin audio';
+  $('refMsg').textContent = '';
+  renderRefGrid();
+  $('refEd').scrollIntoView({ block: 'nearest' });
+}
+async function saveRef(fields) {
+  if (refSel == null) return;
+  try { await refs.putRef(refSel, fields); renderRefGrid(); }
+  catch (e) { $('refMsg').textContent = 'No se pudo guardar en este navegador.'; }
+}
+$('refGrid').addEventListener('click', e => { const b = e.target.closest('button'); if (b) openRef(+b.dataset.pc); });
+$('refLabel').addEventListener('change', () => saveRef({ label: $('refLabel').value.trim() }));
+$('refStart').addEventListener('change', () => { const v = Math.max(0, +$('refStart').value || 0); $('refStart').value = v; saveRef({ start: v }); });
+$('refDur').addEventListener('change', () => { const v = Math.min(20, Math.max(1, +$('refDur').value || 6)); $('refDur').value = v; saveRef({ dur: v }); });
+$('refFile').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  if (f.size > 40 * 1024 * 1024) { $('refMsg').textContent = 'El archivo es muy grande (máximo 40 MB).'; return; }
+  await saveRef({ blob: f, fileName: f.name });
+  $('refFileName').textContent = f.name;
+  $('refMsg').textContent = 'Audio guardado. Ajusta el inicio y la duración, y toca «Escuchar».';
+});
+$('refPlay').addEventListener('click', async () => {
+  if (refSel == null) return;
+  audio();
+  try {
+    const r = await refs.playRef(refSel);
+    if (!r.ms) $('refMsg').textContent = 'Esta nota aún no tiene audio. Solo suena la nota.';
+    play([midiIn(refSel, 4)], { ref: S().ref, timbre: S().timbre === 'random' ? 'piano' : S().timbre, delay: r.ms ? r.ms / 1000 + 0.35 : 0 });
+  } catch (e) { $('refMsg').textContent = 'No se pudo leer ese audio. Prueba con MP3, M4A o WAV.'; }
+});
+$('refDel').addEventListener('click', async () => {
+  if (refSel == null) return;
+  try { await refs.delRef(refSel); } catch (e) { /* ignorar */ }
+  openRef(refSel);
+});
+$('refClose').addEventListener('click', () => { refSel = null; $('refEd').hidden = true; renderRefGrid(); });
 function renderNoteGrid() {
   $('noteGrid').innerHTML = store.state.notes.map((n, pc) => `<button class="${n.status}" data-pc="${pc}"><b>${esc(nm(pc))}</b><span>${STATUS_TXT[n.status]}</span></button>`).join('');
 }
@@ -346,7 +423,7 @@ FIELDS.forEach(f => $(f).addEventListener('change', () => {
   if (f === 'ref') { v = Math.min(480, Math.max(400, +v || 440)); el.value = v; }
   S()[f] = v;
   store.save();
-  if (f === 'names') renderNoteGrid();
+  if (f === 'names') { renderNoteGrid(); renderRefGrid(); }
 }));
 
 $('export').addEventListener('click', async () => {

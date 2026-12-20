@@ -140,6 +140,16 @@ main { padding-bottom: calc(var(--tabh) + var(--sb)); min-height: 100%; }
 .noteGrid .ancla span { color: inherit; opacity: .7; }
 .noteGrid .aprendiendo { background: var(--acc); color: #fff; border-color: var(--acc); }
 .noteGrid .aprendiendo span { color: inherit; opacity: .85; }
+.refGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 8px; }
+.refGrid button { min-height: 60px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); text-align: left; display: flex; flex-direction: column; justify-content: center; }
+.refGrid b { font: 700 18px Syne, sans-serif; }
+.refGrid span { font-size: 13px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.refGrid .has { border-color: var(--acc); }
+.refGrid .sel { outline: 3px solid var(--acc); outline-offset: 1px; }
+.refEd { margin-top: 14px; padding: 16px; border-radius: 14px; background: var(--panel); display: grid; gap: 12px; }
+.refEd h3 { margin: 0; font: 700 22px Syne, sans-serif; }
+.refEd .f input { background: var(--bg); }
+.fileRow { align-items: center; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 14px; }
 .f { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--mute); }
 .f select, .f input { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }

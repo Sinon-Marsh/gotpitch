@@ -1,9 +1,9 @@
 // Service worker: permite usar la app sin conexión.
 // Cambia VERSION en cada publicación para que los teléfonos descarguen los archivos nuevos.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/app.js', 'js/audio.js', 'js/notes.js', 'js/pitch.js', 'js/store.js',
+  'js/app.js', 'js/audio.js', 'js/notes.js', 'js/pitch.js', 'js/store.js', 'js/refs.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
 

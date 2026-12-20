@@ -13,7 +13,7 @@ const ANCHORS = [2, 4, 5, 7, 9, 10]; // Re, Mi, Fa, Sol, La, Si♭
 function fresh() {
   return {
     v: 1,
-    settings: { names: 'sol', ref: 440, timbre: 'piano', oMin: 3, oMax: 5, eraser: 'tones', jump: true, block: false, showAll: false, autoNext: true },
+    settings: { names: 'sol', ref: 440, timbre: 'piano', oMin: 3, oMax: 5, eraser: 'tones', jump: true, confirm: true, block: false, showAll: false, autoNext: true },
     notes: Array.from({ length: 12 }, (_, pc) => ({
       status: ANCHORS.includes(pc) ? 'ancla' : 'pendiente',
       n: 0, ok: 0, hist: [], time: 0,

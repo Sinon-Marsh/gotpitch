@@ -109,6 +109,31 @@
       </div>
       <p class="dim small">La ráfaga y el ruido borran de la memoria la nota anterior. Con resultados por ronda no sabes si acertaste la anterior, así que el intervalo deja de servir como pista.</p>
 
+      <h2>Referencias de acierto</h2>
+      <p class="dim">Cuando aciertas, suena tu fragmento y después la nota. Carga un audio para cada nota y elige qué parte se escucha. Los audios se quedan solo en este dispositivo.</p>
+      <div class="checks">
+        <label class="chk"><input type="checkbox" id="confirm">Confirmar cada acierto con la referencia y la nota</label>
+      </div>
+      <div class="refGrid" id="refGrid"></div>
+      <div class="refEd" id="refEd" hidden>
+        <h3 id="refTitle"></h3>
+        <label class="f">Nombre de la referencia<input id="refLabel" type="text" maxlength="60" placeholder="Ej. el tema de una película"></label>
+        <div class="acts fileRow">
+          <label class="btn ghost dark file">Elegir audio<input type="file" id="refFile" accept="audio/*"></label>
+          <span id="refFileName" class="dim small"></span>
+        </div>
+        <div class="grid">
+          <label class="f">Empieza en (segundos)<input id="refStart" type="number" min="0" step="0.5" inputmode="decimal"></label>
+          <label class="f">Duración (segundos)<input id="refDur" type="number" min="1" max="20" step="0.5" inputmode="decimal"></label>
+        </div>
+        <div class="acts">
+          <button class="btn" id="refPlay">Escuchar</button>
+          <button class="btn ghost dark" id="refDel">Quitar referencia</button>
+          <button class="btn ghost dark" id="refClose">Listo</button>
+        </div>
+        <p class="dim small" id="refMsg"></p>
+      </div>
+
       <h2>Práctica</h2>
       <div class="checks">
         <label class="chk"><input type="checkbox" id="showAll">Mostrar las 12 teclas aunque no las practique</label>
