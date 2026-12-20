@@ -4,10 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GotPitch</title>
-<meta name="claude:search" content="GotPitch, una app para entrenar el oído absoluto aprendiendo una nota a la vez. Suena una nota y se identifica en un teclado de piano de una octava; una nota nueva se practica mezclada con las notas ancla hasta dominarla. Incluye modo para cantar con detección de tono, progreso por nota e historial, y ajustes de timbre, octavas y La de referencia. Parecida a un entrenador auditivo o ear trainer.">
-
+<meta name="claude:search" content="GotPitch, una app para entrenar el oído absoluto aprendiendo una nota a la vez. Suena una nota y se identifica en un teclado de piano de una octava; una nota nueva se practica mezclada con las notas ancla hasta dominarla, y cada acierto se confirma con un fragmento de canción elegido por el usuario. Incluye modo para cantar con detección de tono, progreso por nota, ajustes en pestañas y modos oscuro y claro. Parecida a un entrenador auditivo o ear trainer.">
 <meta name="description" content="Entrena tu oído absoluto aprendiendo una nota a la vez.">
-<meta name="theme-color" content="#111111">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
@@ -19,165 +18,222 @@
 </head>
 <body>
 
-<main>
-  <!-- APRENDER -->
+<main id="app">
+
+  <!-- ============ APRENDER ============ -->
   <section class="view" id="v-learn">
-    <div class="stage">
-      <div class="learnHead" id="learnHead"></div>
+    <header class="bar">
+      <span class="brand">GotPitch</span>
+      <span class="chip"><svg viewBox="0 0 24 24" class="i14 mint" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span id="streak">Racha 0</span></span>
+    </header>
 
-      <div id="chooser" class="chooser" hidden>
-        <h2>Elige tu siguiente nota</h2>
-        <p class="dim">Se practicará mezclada con tus notas ancla hasta que la domines.</p>
-        <div class="choices" id="choices"></div>
+    <div class="card learnCard" id="learnCard"></div>
+    <div class="anchors" id="anchors"></div>
+
+    <div class="prompt">
+      <h1 class="q" id="msg">¿Lista tu oreja?</h1>
+      <p class="sub" id="sub">Toca «Empezar» y escucha.</p>
+      <div class="pills">
+        <button class="pill soft" id="replay" hidden><svg viewBox="0 0 24 24" class="i18" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Repetir</button>
+        <button class="pill blue" id="next">Empezar</button>
       </div>
+    </div>
 
-      <div id="quiz">
-        <div class="prompt">
-          <div>
-            <div class="msg" id="msg">Toca «Empezar»</div>
-            <div class="sub" id="sub">Escucha y toca la nota en el teclado.</div>
-          </div>
-          <div class="acts">
-            <button class="btn ghost" id="replay" disabled>Repetir</button>
-            <button class="btn" id="next">Empezar</button>
-          </div>
+    <div class="kb" id="kb"></div>
+
+    <!-- Acierto -->
+    <div class="hit" id="hit" hidden>
+      <div class="hitTop">
+        <div class="check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg></div>
+        <div class="hitNote" id="hitNote">Re</div>
+        <p class="sub" id="hitSub"></p>
+      </div>
+      <div class="card refCard" id="hitRef">
+        <div class="refHead">
+          <span class="tile purple"><svg viewBox="0 0 24 24" class="i20 white" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
+          <div class="grow"><div class="lbl">Tu referencia</div><div class="ttl" id="hitLabel"></div></div>
+          <span class="lbl" id="hitTime"></span>
         </div>
-        <div class="kb" id="kb"></div>
+        <div class="bars" id="hitBars" role="img" aria-label="Fragmento de referencia"></div>
+        <div class="steps"><span class="tag purple" id="stepFrag">Fragmento</span><svg viewBox="0 0 24 24" class="i16" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="tag" id="stepNote">Nota</span></div>
+      </div>
+      <div class="pills wide">
+        <button class="pill soft" id="hitReplay">Repetir</button>
+        <button class="pill blue grow" id="hitNext">Siguiente</button>
       </div>
     </div>
   </section>
 
-  <!-- CANTAR -->
+  <!-- ============ CANTAR ============ -->
   <section class="view" id="v-sing" hidden>
-    <div class="stage singStage">
-      <p class="dim">Canta esta nota, sin escucharla antes:</p>
-      <div class="target" id="singTarget">—</div>
-      <div class="meter">
-        <div class="scale"><span>−1 st</span><span>afinada</span><span>+1 st</span></div>
-        <div class="track"><i class="zone"></i><b id="needle"></b></div>
-        <div class="heard" id="heard">Toca «Cantar» y sostén la nota</div>
-      </div>
-      <div class="acts center">
-        <button class="btn ghost" id="singNew">Otra nota</button>
-        <button class="btn" id="singGo">Cantar</button>
-      </div>
-      <div class="sub center" id="singRes"></div>
+    <header class="bar">
+      <h1 class="title">Cantar</h1>
+      <button class="chip btnChip" id="singNew">Otra nota</button>
+    </header>
+    <p class="hint" id="singHint">Canta esta nota sin escucharla antes</p>
+    <div class="ringWrap">
+      <svg viewBox="0 0 248 248" class="ring" aria-hidden="true">
+        <circle cx="124" cy="124" r="112" class="ringBg"/>
+        <circle cx="124" cy="124" r="112" class="ringFg" id="singArc"/>
+        <circle cx="124" cy="124" r="88" class="ringIn"/>
+      </svg>
+      <div class="ringTxt"><div class="target" id="singTarget">—</div><span class="lbl">cualquier octava</span></div>
+    </div>
+    <div class="meter">
+      <div class="scale"><span>−50 ¢</span><span>afinada</span><span>+50 ¢</span></div>
+      <div class="track"><i class="zone"></i><b id="needle"></b></div>
+      <p class="heard" id="heard">&nbsp;</p>
+    </div>
+    <div class="singActs">
+      <button class="sq" id="singRef" aria-label="Escuchar la referencia" disabled><svg viewBox="0 0 24 24" class="i22" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
+      <button class="pill purple grow big" id="singGo"><svg viewBox="0 0 24 24" class="i22 white" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span id="singGoTxt">Cantar</span></button>
+      <button class="sq" id="singGuide" aria-label="Practicar con guía" aria-pressed="false"><svg viewBox="0 0 24 24" class="i22" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/></svg></button>
     </div>
   </section>
 
-  <!-- PROGRESO -->
+  <!-- ============ PROGRESO ============ -->
   <section class="view" id="v-stats" hidden>
-    <div class="pad">
-      <h1>Tu progreso</h1>
-      <div class="big" id="bigStats"></div>
-      <h2>Por nota</h2>
-      <div class="rows" id="noteRows"></div>
-      <h2>Últimos 14 días</h2>
-      <div class="days" id="days"></div>
-      <h2>Confusiones frecuentes</h2>
-      <p id="conf" class="dim"></p>
-      <h2>Notas desbloqueadas</h2>
-      <p id="unlocks" class="dim"></p>
+    <h1 class="title big">Progreso</h1>
+    <div class="stats" id="bigStats"></div>
+    <div class="seg" role="tablist" id="statTabs">
+      <button role="tab" data-t="notes" aria-selected="true">Notas</button>
+      <button role="tab" data-t="days" aria-selected="false">Días</button>
+      <button role="tab" data-t="conf" aria-selected="false">Confusiones</button>
+    </div>
+    <div class="panel" id="p-notes">
+      <div class="tiles" id="tiles"></div>
+      <div class="legend"><span><i class="lg blue"></i>Ancla</span><span><i class="lg purple"></i>Aprendiendo</span><span><i class="lg empty"></i>Pendiente</span></div>
+    </div>
+    <div class="panel" id="p-days" hidden>
+      <div class="cols" id="dayCols"></div>
+      <p class="lbl center">Precisión por día · últimos 14 días</p>
+    </div>
+    <div class="panel" id="p-conf" hidden>
+      <div class="confList" id="confList"></div>
+      <div class="card"><div class="lbl">Notas desbloqueadas</div><div class="ttl" id="unlocks"></div></div>
     </div>
   </section>
 
-  <!-- AJUSTES -->
+  <!-- ============ AJUSTES ============ -->
   <section class="view" id="v-settings" hidden>
-    <div class="pad">
-      <h1>Ajustes</h1>
-      <h2>Tus notas</h2>
-      <p class="dim">Toca una nota para cambiar su estado: pendiente → aprendiendo → ancla. Solo una puede estar en aprendizaje.</p>
-      <div class="noteGrid" id="noteGrid"></div>
+    <h1 class="title big">Ajustes</h1>
+    <div class="chips" role="tablist" id="setTabs">
+      <button role="tab" data-t="notas" aria-selected="true">Notas</button>
+      <button role="tab" data-t="sonido" aria-selected="false">Sonido</button>
+      <button role="tab" data-t="practica" aria-selected="false">Práctica</button>
+      <button role="tab" data-t="refs" aria-selected="false">Referencias</button>
+      <button role="tab" data-t="datos" aria-selected="false">Datos</button>
+    </div>
 
-      <h2>Sonido</h2>
-      <div class="grid">
-        <label class="f">Timbre<select id="timbre"><option value="piano">Piano</option><option value="sine">Senoidal (pura)</option><option value="organ">Órgano</option><option value="string">Cuerda</option><option value="random">Aleatorio cada vez</option></select></label>
-        <label class="f">Octava más grave<select id="oMin"></select></label>
-        <label class="f">Octava más aguda<select id="oMax"></select></label>
-        <label class="f">La de referencia (Hz)<input id="ref" type="number" min="400" max="480" step="1" inputmode="numeric"></label>
-        <label class="f">Notación<select id="names"><option value="sol">Do Re Mi</option><option value="let">C D E</option></select></label>
-      </div>
+    <div class="panel" id="s-notas">
+      <p class="lbl">Toca una nota para cambiar su estado: pendiente → aprendiendo → ancla.</p>
+      <div class="tiles" id="noteGrid"></div>
+      <div class="legend"><span><i class="lg blue"></i>Ancla</span><span><i class="lg purple"></i>Aprendiendo</span><span><i class="lg empty"></i>Pendiente</span></div>
+    </div>
 
-      <h2>Contra el oído relativo</h2>
-      <p class="dim">Evita que reconozcas la nota por el intervalo con la anterior.</p>
-      <div class="grid">
-        <label class="f">Entre nota y nota<select id="eraser"><option value="tones">Ráfaga de tonos al azar</option><option value="noise">Ruido</option><option value="off">Nada</option></select></label>
+    <div class="panel" id="s-sonido" hidden>
+      <div class="lbl">Timbre</div>
+      <div class="opts" id="timbreOpts"></div>
+      <div class="row2"><span class="lbl">Rango de octavas</span><b id="octTxt"></b></div>
+      <div class="octs" id="octs"></div>
+      <div class="card rowc">
+        <div><div class="lbl">La de referencia</div><div class="val" id="refTxt">440 Hz</div></div>
+        <div class="stepper"><button id="refDown" aria-label="Bajar">−</button><button id="refUp" aria-label="Subir">+</button></div>
       </div>
-      <div class="checks">
-        <label class="chk"><input type="checkbox" id="jump">Saltos grandes de registro (al menos una quinta de distancia)</label>
-        <label class="chk"><input type="checkbox" id="block">Resultados solo al final de cada ronda de 10</label>
-      </div>
-      <p class="dim small">La ráfaga y el ruido borran de la memoria la nota anterior. Con resultados por ronda no sabes si acertaste la anterior, así que el intervalo deja de servir como pista.</p>
+      <div class="card rowc"><span>Notación</span><div class="segS" id="namesSeg"></div></div>
+      <div class="card rowc"><span>Apariencia</span><div class="segS" id="apSeg"></div></div>
+    </div>
 
-      <h2>Referencias de acierto</h2>
-      <p class="dim">Cuando aciertas, suena tu fragmento y después la nota. Carga un audio para cada nota y elige qué parte se escucha. Los audios se quedan solo en este dispositivo.</p>
-      <div class="checks">
-        <label class="chk"><input type="checkbox" id="confirm">Confirmar cada acierto con la referencia y la nota</label>
-      </div>
+    <div class="panel" id="s-practica" hidden>
+      <div class="lbl">Entre nota y nota</div>
+      <div class="segS full" id="eraserSeg"></div>
+      <p class="lbl small">Borra de tu memoria la nota anterior para que no uses el intervalo.</p>
+      <label class="tog"><span>Saltos grandes de registro<small>Al menos una quinta entre notas</small></span><input type="checkbox" id="jump"></label>
+      <label class="tog"><span>Resultados por ronda<small>Ves tus aciertos al final de cada 10</small></span><input type="checkbox" id="block"></label>
+      <label class="tog"><span>Pasar a la siguiente al acertar</span><input type="checkbox" id="autoNext"></label>
+      <label class="tog"><span>Mostrar las 12 teclas<small>Aunque no las practiques todavía</small></span><input type="checkbox" id="showAll"></label>
+    </div>
+
+    <div class="panel" id="s-refs" hidden>
+      <label class="tog"><span>Confirmar cada acierto<small>Suena tu fragmento y luego la nota</small></span><input type="checkbox" id="confirm"></label>
       <div class="refGrid" id="refGrid"></div>
-      <div class="refEd" id="refEd" hidden>
-        <h3 id="refTitle"></h3>
-        <label class="f">Nombre de la referencia<input id="refLabel" type="text" maxlength="60" placeholder="Ej. el tema de una película"></label>
-        <div class="acts fileRow">
-          <label class="btn ghost dark file">Elegir audio<input type="file" id="refFile" accept="audio/*"></label>
-          <span id="refFileName" class="dim small"></span>
-        </div>
-        <div class="trim" id="trim" hidden>
-          <div class="tl"><span>Canción completa · arrastra el recuadro</span><span id="tTotal"></span></div>
-          <canvas id="ov" class="ov" aria-label="Onda de la canción completa con el fragmento elegido"></canvas>
-          <div class="tl"><span>Fragmento <b id="tRange"></b></span><span>Aguja <b id="tMark"></b></span></div>
-          <canvas id="zm" class="zm" aria-label="Fragmento ampliado; toca para mover la aguja"></canvas>
-          <div class="nudge">
-            <button class="btn ghost dark" id="nL2" aria-label="Aguja medio segundo antes">−0.5 s</button>
-            <button class="btn ghost dark" id="nL1" aria-label="Aguja un poco antes">−0.05</button>
-            <button class="btn ghost dark" id="nR1" aria-label="Aguja un poco después">+0.05</button>
-            <button class="btn ghost dark" id="nR2" aria-label="Aguja medio segundo después">+0.5 s</button>
-          </div>
-          <label class="f">Duración del fragmento: <b id="tDur"></b><input type="range" id="refDur" min="1" max="20" step="0.5"></label>
+      <p class="lbl small">Los audios se quedan solo en este dispositivo.</p>
+    </div>
 
-          <div class="check">
-            <div class="chroma" id="chroma"></div>
-            <p class="verdict" id="verdict"></p>
-          </div>
-          <div class="acts">
-            <button class="btn ghost dark" id="tMoment">Aguja + nota</button>
-            <button class="btn ghost dark" id="tFind">Buscar la nota cerca</button>
-          </div>
-          <p class="dim small">El análisis es una estimación. En una mezcla con muchos instrumentos puede confundir la nota con su quinta o con el acorde de fondo; confírmalo de oído con «Aguja + nota».</p>
+    <div class="panel" id="s-datos" hidden>
+      <div class="card">
+        <div class="ttl">Respaldo</div>
+        <p class="lbl">Guarda tu progreso y tus ajustes, o pásalos a otro dispositivo. No incluye los audios.</p>
+        <div class="pills left">
+          <button class="pill blue" id="export">Exportar</button>
+          <label class="pill soft file">Importar<input type="file" id="import" accept="application/json"></label>
         </div>
-        <div class="acts">
-          <button class="btn" id="refPlay">Escuchar fragmento + nota</button>
-          <button class="btn ghost dark" id="refDel">Quitar referencia</button>
-          <button class="btn ghost dark" id="refClose">Listo</button>
+      </div>
+      <div class="card">
+        <div class="ttl">Empezar de cero</div>
+        <p class="lbl">Borra estadísticas y vuelve a tus notas ancla iniciales.</p>
+        <div class="pills left"><button class="pill soft" id="reset">Borrar todo</button></div>
+      </div>
+      <p class="lbl" id="dataMsg"></p>
+    </div>
+  </section>
+
+  <!-- ============ EDITOR DE REFERENCIA ============ -->
+  <section class="sheet" id="refEd" hidden>
+    <header class="bar start">
+      <button class="round" id="refClose" aria-label="Volver"><svg viewBox="0 0 24 24" class="i20" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <h1 class="title mid grow" id="refTitle">Referencia</h1>
+      <button class="chip btnChip" id="refDel">Quitar</button>
+    </header>
+
+    <div class="card song">
+      <span class="tile purple"><svg viewBox="0 0 24 24" class="i20 white" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
+      <div class="grow">
+        <input id="refLabel" class="ttlInput" type="text" maxlength="60" placeholder="Nombre de la referencia" aria-label="Nombre de la referencia">
+        <div class="lbl ell" id="refFileName">Sin audio</div>
+      </div>
+      <label class="chip btnChip file">Elegir<input type="file" id="refFile" accept="audio/*"></label>
+    </div>
+
+    <div class="trim" id="trim" hidden>
+      <div class="row2"><span class="lbl">Desliza el recuadro</span><span class="lbl" id="tRange"></span></div>
+      <canvas id="ov" class="ov" aria-label="Canción completa con el fragmento elegido"></canvas>
+      <div class="row2 dur"><span class="lbl">Duración</span><input type="range" id="refDur" min="1" max="20" step="0.5" aria-label="Duración del fragmento"><b id="tDur"></b></div>
+      <div class="row2"><span class="lbl">Toca donde cae la nota</span><span class="lbl">Aguja <b id="tMark"></b></span></div>
+      <canvas id="zm" class="zm" aria-label="Fragmento ampliado; toca para mover la aguja"></canvas>
+      <div class="nudge">
+        <button id="nL2">−0.5 s</button><button id="nL1">−0.05</button><button id="nR1">+0.05</button><button id="nR2">+0.5 s</button>
+      </div>
+      <div class="card checkBox">
+        <div class="chroma" id="chroma"></div>
+        <div class="verdictBox">
+          <span class="verdict" id="verdict"></span>
+          <div class="lbl" id="verdictTxt"></div>
+          <button class="chip btnChip" id="tFind">Buscar cerca</button>
         </div>
-        <p class="dim small" id="refMsg"></p>
       </div>
+    </div>
+    <div class="empty" id="refEmpty">
+      <p>Elige un audio con la canción o el sonido que te recuerda esta nota. Después marcas el fragmento y el instante exacto.</p>
+    </div>
+    <p class="lbl center" id="refMsg"></p>
 
-      <h2>Práctica</h2>
-      <div class="checks">
-        <label class="chk"><input type="checkbox" id="showAll">Mostrar las 12 teclas aunque no las practique</label>
-        <label class="chk"><input type="checkbox" id="autoNext">Pasar a la siguiente al acertar</label>
-      </div>
-
-      <h2>Datos</h2>
-      <div class="acts">
-        <button class="btn ghost dark" id="export">Exportar</button>
-        <label class="btn ghost dark file">Importar<input type="file" id="import" accept="application/json"></label>
-        <button class="btn ghost dark" id="reset">Borrar todo</button>
-      </div>
-      <p class="dim small" id="dataMsg"></p>
+    <div class="pills wide bottom">
+      <button class="pill soft grow" id="tMoment">Aguja + nota</button>
+      <button class="pill blue grow" id="refPlay">Escuchar todo</button>
     </div>
   </section>
 </main>
 
-<nav class="tabs" aria-label="Secciones">
-  <a href="#learn" id="t-learn">Aprender</a>
-  <a href="#sing" id="t-sing">Cantar</a>
-  <a href="#stats" id="t-stats">Progreso</a>
-  <a href="#settings" id="t-settings">Ajustes</a>
+<nav class="nav" id="nav" aria-label="Secciones">
+  <a href="#learn" id="t-learn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>Aprender</span></a>
+  <a href="#sing" id="t-sing"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg><span>Cantar</span></a>
+  <a href="#stats" id="t-stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Progreso</span></a>
+  <a href="#settings" id="t-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><span>Ajustes</span></a>
 </nav>
 
 <div class="toast" id="toast" hidden></div>
+<i id="probe" hidden></i>
 
 <script type="module" src="js/app.js"></script>
 </body>
