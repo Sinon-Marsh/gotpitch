@@ -16,10 +16,10 @@
 html, body { margin: 0; height: 100%; }
 body {
   background: var(--bg); color: var(--ink);
-  font: 16px/1.5 Inter, system-ui, sans-serif;
+  font: 16px/1.5 Sora, system-ui, sans-serif;
   overflow-x: clip; -webkit-tap-highlight-color: transparent;
 }
-h1, h2, .msg, .target { font-family: Syne, Inter, sans-serif; line-height: 1.05; margin: 0; }
+h1, h2, .msg, .target { font-family: Sora, system-ui, sans-serif; line-height: 1.05; margin: 0; }
 h1 { font-size: clamp(30px, 7vw, 44px); margin-bottom: 18px; }
 h2 { font-size: 22px; margin: 28px 0 12px; }
 button, select, input { font: inherit; font-size: 16px; }
@@ -46,7 +46,7 @@ main { padding-bottom: calc(var(--tabh) + var(--sb)); min-height: 100%; }
 
 .learnHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 14px; margin-bottom: 18px; }
 .learnHead .lbl { font-size: 14px; color: #a39d95; }
-.learnHead .name { font: 800 clamp(34px, 8vw, 52px)/1 Syne, sans-serif; color: var(--acc); }
+.learnHead .name { font: 800 clamp(34px, 8vw, 52px)/1 Sora, sans-serif; color: var(--acc); }
 .learnHead .prog { flex: 1 1 220px; max-width: 360px; }
 .pips { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 3px; margin: 8px 0 4px; }
 .pips i { height: 12px; border-radius: 3px; background: #2e2a27; }
@@ -59,7 +59,7 @@ main { padding-bottom: calc(var(--tabh) + var(--sb)); min-height: 100%; }
 .chooser { margin-bottom: 22px; }
 .chooser h2 { margin-top: 8px; }
 .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin-top: 8px; }
-.choices button { min-height: 64px; border-radius: 14px; border: 1px solid #3a3632; background: #1c1a18; color: #f2efea; font: 700 22px Syne, sans-serif; }
+.choices button { min-height: 64px; border-radius: 14px; border: 1px solid #3a3632; background: #1c1a18; color: #f2efea; font: 700 22px Sora, sans-serif; }
 
 .prompt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-height: 84px; }
 .msg { font-size: clamp(24px, 5vw, 34px); }
@@ -115,7 +115,7 @@ main { padding-bottom: calc(var(--tabh) + var(--sb)); min-height: 100%; }
 
 /* Progreso */
 .big { display: flex; gap: 28px; flex-wrap: wrap; margin-bottom: 4px; }
-.big b { display: block; font: 800 34px/1 Syne, sans-serif; }
+.big b { display: block; font: 800 34px/1 Sora, sans-serif; }
 .big span { font-size: 14px; color: var(--mute); }
 .rows { display: grid; gap: 8px; }
 .row { display: grid; grid-template-columns: 3.2em 6.5em minmax(0, 1fr) 4.5em; align-items: center; gap: 10px; font-size: 15px; }
@@ -134,7 +134,7 @@ main { padding-bottom: calc(var(--tabh) + var(--sb)); min-height: 100%; }
 /* Ajustes */
 .noteGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
 .noteGrid button { min-height: 60px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.noteGrid b { font: 700 19px Syne, sans-serif; }
+.noteGrid b { font: 700 19px Sora, sans-serif; }
 .noteGrid span { font-size: 12px; color: var(--mute); }
 .noteGrid .ancla { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .noteGrid .ancla span { color: inherit; opacity: .7; }
@@ -142,12 +142,12 @@ main { padding-bottom: calc(var(--tabh) + var(--sb)); min-height: 100%; }
 .noteGrid .aprendiendo span { color: inherit; opacity: .85; }
 .refGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 8px; }
 .refGrid button { min-height: 60px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); text-align: left; display: flex; flex-direction: column; justify-content: center; }
-.refGrid b { font: 700 18px Syne, sans-serif; }
+.refGrid b { font: 700 18px Sora, sans-serif; }
 .refGrid span { font-size: 13px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .refGrid .has { border-color: var(--acc); }
 .refGrid .sel { outline: 3px solid var(--acc); outline-offset: 1px; }
 .refEd { margin-top: 14px; padding: 16px; border-radius: 14px; background: var(--panel); display: grid; gap: 12px; }
-.refEd h3 { margin: 0; font: 700 22px Syne, sans-serif; }
+.refEd h3 { margin: 0; font: 700 22px Sora, sans-serif; }
 .refEd .f input { background: var(--bg); }
 .fileRow { align-items: center; }
 .trim { display: grid; gap: 8px; }
