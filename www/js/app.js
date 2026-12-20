@@ -3,6 +3,7 @@ import { play, audio, TIMBRES } from './audio.js';
 import { startMic } from './pitch.js';
 import * as store from './store.js';
 import * as refs from './refs.js';
+import * as analysis from './analysis.js';
 
 const $ = id => document.getElementById(id);
 const S = () => store.state.settings;
@@ -345,8 +346,10 @@ function fillSettings() {
   renderRefGrid();
 }
 
-/* Referencias de acierto */
-let refSel = null;
+/* Referencias de acierto: editor con línea de tiempo, recuadro de fragmento y aguja */
+let refSel = null, tr = null, ph = null, zCache = null;
+const fmt = s => { const m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(1).padStart(4, '0')}`; };
+
 async function renderRefGrid() {
   let list;
   try { list = await refs.allRefs(); }
@@ -358,21 +361,200 @@ async function renderRefGrid() {
     return `<button data-pc="${pc}" class="${has ? 'has' : ''} ${pc === refSel ? 'sel' : ''}"><b>${esc(nm(pc))}</b><span>${esc(txt)}</span></button>`;
   }).join('');
 }
+
 async function openRef(pc) {
-  refSel = pc;
+  refs.stopSegment();
+  refSel = pc; tr = null; ph = null;
   let r = null;
   try { r = await refs.getRef(pc); } catch (e) { /* sin IndexedDB */ }
   r = r || {};
   $('refEd').hidden = false;
   $('refTitle').textContent = 'Referencia de ' + nm(pc);
   $('refLabel').value = r.label || '';
-  $('refStart').value = r.start ?? 0;
-  $('refDur').value = r.dur ?? 6;
   $('refFileName').textContent = r.fileName || 'Sin audio';
   $('refMsg').textContent = '';
+  $('trim').hidden = true;
   renderRefGrid();
   $('refEd').scrollIntoView({ block: 'nearest' });
+  await loadTrim();
 }
+
+async function loadTrim() {
+  const pc = refSel;
+  let r;
+  try { r = await refs.getBuffer(pc); }
+  catch (e) { $('refMsg').textContent = 'No se pudo leer ese audio. Prueba con MP3, M4A o WAV.'; return; }
+  if (pc !== refSel || !r.buf) return;
+  const D = r.buf.duration;
+  const dur = Math.min(Math.max(1, +r.ref.dur || 6), D);
+  const start = Math.min(Math.max(0, +r.ref.start || 0), Math.max(0, D - dur));
+  tr = { buf: r.buf, start, dur, mark: start + dur / 2, ov: null };
+  if (r.ref.mark != null) tr.mark = Math.min(start + dur, Math.max(start, +r.ref.mark));
+  zCache = null;
+  $('trim').hidden = false;
+  $('refDur').max = Math.max(1, Math.min(20, Math.floor(D * 2) / 2));
+  $('refDur').value = dur;
+  $('tTotal').textContent = fmt(D);
+  drawTrim();
+  analyze();
+}
+
+function sizeCanvas(cv) {
+  const dpr = devicePixelRatio || 1, w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  return [w, h, dpr];
+}
+function drawWave(g, pk, h, color) {
+  g.fillStyle = color;
+  const mid = h / 2;
+  for (let x = 0; x < pk.length; x++) { const a = Math.max(1, pk[x] * h * 0.46); g.fillRect(x, mid - a, 1, a * 2); }
+}
+
+function drawTrim() {
+  if (!tr || $('trim').hidden) return;
+  const D = tr.buf.duration;
+  const ov = $('ov'), [w, h, dpr] = sizeCanvas(ov);
+  if (!w) return;
+  const g = ov.getContext('2d');
+  g.clearRect(0, 0, w, h);
+  if (!tr.ov || tr.ov.length !== w) tr.ov = analysis.peaks(tr.buf, 0, D, w);
+  drawWave(g, tr.ov, h, '#5c5650');
+  const x0 = (tr.start / D) * w, bw = Math.max(4, (tr.dur / D) * w);
+  g.fillStyle = 'rgba(255,90,78,.28)';
+  g.fillRect(x0, 0, bw, h);
+  g.strokeStyle = '#ff5a4e'; g.lineWidth = 2 * dpr;
+  g.strokeRect(x0 + dpr, dpr, bw - 2 * dpr, h - 2 * dpr);
+  g.fillStyle = '#fff';
+  g.fillRect((tr.mark / D) * w - dpr, 0, 2 * dpr, h);
+
+  const zm = $('zm'), [zw, zh] = sizeCanvas(zm), zg = zm.getContext('2d');
+  zg.clearRect(0, 0, zw, zh);
+  const key = `${tr.start}|${tr.dur}|${zw}`;
+  if (!zCache || zCache.key !== key) zCache = { key, pk: analysis.peaks(tr.buf, tr.start, tr.start + tr.dur, zw) };
+  drawWave(zg, zCache.pk, zh, '#b8b0a6');
+  zg.fillStyle = '#4a4540';
+  for (let s = Math.ceil(tr.start); s < tr.start + tr.dur; s++) zg.fillRect(((s - tr.start) / tr.dur) * zw, zh - 10 * dpr, dpr, 10 * dpr);
+  const mx = ((tr.mark - tr.start) / tr.dur) * zw;
+  zg.fillStyle = '#ff5a4e';
+  zg.fillRect(mx - 1.5 * dpr, 0, 3 * dpr, zh);
+  zg.beginPath(); zg.arc(mx, 9 * dpr, 8 * dpr, 0, Math.PI * 2); zg.fill();
+
+  if (ph) {
+    const at = ph.offset + (audio().currentTime - ph.t);
+    if (at >= ph.offset && at <= ph.offset + ph.dur) {
+      zg.fillStyle = '#fff'; zg.fillRect(((at - tr.start) / tr.dur) * zw - dpr, 0, 2 * dpr, zh);
+      g.fillStyle = '#fff'; g.fillRect((at / D) * w - dpr, 0, 2 * dpr, h);
+    }
+  }
+  $('tRange').textContent = `${fmt(tr.start)} – ${fmt(tr.start + tr.dur)}`;
+  $('tMark').textContent = fmt(tr.mark);
+  $('tDur').textContent = tr.dur.toFixed(1) + ' s';
+}
+new ResizeObserver(() => drawTrim()).observe($('ov'));
+
+function animate() {
+  drawTrim();
+  if (ph && audio().currentTime - ph.t <= ph.dur + 0.05) requestAnimationFrame(animate);
+  else { ph = null; drawTrim(); }
+}
+
+// Mueve la aguja; si sale del fragmento, el fragmento la sigue.
+function setMark(m) {
+  const D = tr.buf.duration;
+  tr.mark = Math.min(D, Math.max(0, m));
+  if (tr.mark < tr.start) tr.start = tr.mark;
+  if (tr.mark > tr.start + tr.dur) tr.start = tr.mark - tr.dur;
+  tr.start = Math.min(Math.max(0, tr.start), Math.max(0, D - tr.dur));
+}
+
+function commitTrim() { if (tr) saveRef({ start: tr.start, dur: tr.dur, mark: tr.mark }); }
+
+function analyze() {
+  if (!tr) return;
+  const a = analysis.chromaAt(tr.buf, tr.mark, S().ref);
+  const max = Math.max(...a.chroma) || 1;
+  const top = a.chroma.indexOf(Math.max(...a.chroma));
+  $('chroma').innerHTML = a.chroma.map((v, i) =>
+    `<div class="${i === top && a.rms >= 0.005 ? 'top' : ''} ${i === refSel ? 'tg' : ''}"><i style="height:calc(${Math.round((v / max) * 100)}% - 18px)"></i><span>${esc(nm(i))}</span></div>`).join('');
+  const v = $('verdict');
+  const rank = [...a.chroma.keys()].sort((x, y) => a.chroma[y] - a.chroma[x]).indexOf(refSel);
+  const c = Math.round(a.cents[top]);
+  if (a.rms < 0.005) { v.className = 'verdict'; v.textContent = 'Silencio en la aguja.'; }
+  else if (top === refSel) { v.className = 'verdict y'; v.textContent = `Coincide: en la aguja domina ${nm(top)} (${c >= 0 ? '+' : ''}${c} cents con La = ${S().ref} Hz).`; }
+  else if (rank === 1) { v.className = 'verdict n'; v.textContent = `Casi: ${nm(refSel)} suena, pero domina ${nm(top)}. Mueve la aguja o usa «Buscar la nota cerca».`; }
+  else { v.className = 'verdict n'; v.textContent = `En la aguja domina ${nm(top)}, no ${nm(refSel)}.`; }
+}
+let aT = 0;
+function analyzeSoon() { const now = performance.now(); if (now - aT > 120) { aT = now; analyze(); } }
+
+// Recuadro de la canción completa: arrastrar para mover el fragmento.
+let dragOv = null;
+const ovTime = e => { const r = $('ov').getBoundingClientRect(); return ((e.clientX - r.left) / r.width) * tr.buf.duration; };
+function moveOv(e) {
+  const D = tr.buf.duration, rel = tr.mark - tr.start;
+  tr.start = Math.min(Math.max(0, ovTime(e) - dragOv), Math.max(0, D - tr.dur));
+  tr.mark = tr.start + rel;
+  drawTrim();
+}
+$('ov').addEventListener('pointerdown', e => {
+  if (!tr) return;
+  $('ov').setPointerCapture(e.pointerId);
+  const t = ovTime(e);
+  dragOv = t >= tr.start && t <= tr.start + tr.dur ? t - tr.start : tr.dur / 2;
+  moveOv(e);
+});
+$('ov').addEventListener('pointermove', e => { if (dragOv != null) moveOv(e); });
+$('ov').addEventListener('pointerup', () => { if (dragOv == null) return; dragOv = null; analyze(); commitTrim(); });
+
+// Vista ampliada: tocar o arrastrar para colocar la aguja.
+let dragZm = false;
+const zmTime = e => { const r = $('zm').getBoundingClientRect(); return tr.start + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * tr.dur; };
+$('zm').addEventListener('pointerdown', e => { if (!tr) return; $('zm').setPointerCapture(e.pointerId); dragZm = true; tr.mark = zmTime(e); drawTrim(); analyzeSoon(); });
+$('zm').addEventListener('pointermove', e => { if (!dragZm) return; tr.mark = zmTime(e); drawTrim(); analyzeSoon(); });
+$('zm').addEventListener('pointerup', () => { if (!dragZm) return; dragZm = false; analyze(); commitTrim(); });
+
+[['nL2', -0.5], ['nL1', -0.05], ['nR1', 0.05], ['nR2', 0.5]].forEach(([id, d]) => $(id).addEventListener('click', () => {
+  if (!tr) return; setMark(tr.mark + d); drawTrim(); analyze(); commitTrim();
+}));
+
+$('refDur').addEventListener('input', () => {
+  if (!tr) return;
+  tr.dur = Math.min(+$('refDur').value, tr.buf.duration);
+  tr.start = Math.min(tr.start, Math.max(0, tr.buf.duration - tr.dur));
+  tr.mark = Math.min(tr.start + tr.dur, Math.max(tr.start, tr.mark));
+  drawTrim();
+});
+$('refDur').addEventListener('change', () => { analyze(); commitTrim(); });
+
+$('tFind').addEventListener('click', () => {
+  if (!tr) return;
+  setMark(analysis.findNear(tr.buf, tr.mark, refSel, S().ref, 1.5));
+  drawTrim(); analyze(); commitTrim();
+});
+
+const refTimbre = () => (S().timbre === 'random' ? 'piano' : S().timbre);
+$('tMoment').addEventListener('click', () => {
+  if (!tr) return;
+  const off = Math.max(0, tr.mark - 0.15);
+  const p = refs.playSegment(tr.buf, off, 0.9);
+  ph = { t: p.t, offset: off, dur: 0.9 };
+  animate();
+  play([midiIn(refSel, 4)], { ref: S().ref, timbre: refTimbre(), delay: 1.15 });
+});
+$('refPlay').addEventListener('click', () => {
+  if (refSel == null) return;
+  audio();
+  if (!tr) {
+    $('refMsg').textContent = 'Esta nota aún no tiene audio. Solo suena la nota.';
+    play([midiIn(refSel, 4)], { ref: S().ref, timbre: refTimbre() });
+    return;
+  }
+  const p = refs.playSegment(tr.buf, tr.start, tr.dur);
+  ph = { t: p.t, offset: tr.start, dur: tr.dur };
+  animate();
+  play([midiIn(refSel, 4)], { ref: S().ref, timbre: refTimbre(), delay: tr.dur + 0.35 });
+});
+
 async function saveRef(fields) {
   if (refSel == null) return;
   try { await refs.putRef(refSel, fields); renderRefGrid(); }
@@ -380,32 +562,22 @@ async function saveRef(fields) {
 }
 $('refGrid').addEventListener('click', e => { const b = e.target.closest('button'); if (b) openRef(+b.dataset.pc); });
 $('refLabel').addEventListener('change', () => saveRef({ label: $('refLabel').value.trim() }));
-$('refStart').addEventListener('change', () => { const v = Math.max(0, +$('refStart').value || 0); $('refStart').value = v; saveRef({ start: v }); });
-$('refDur').addEventListener('change', () => { const v = Math.min(20, Math.max(1, +$('refDur').value || 6)); $('refDur').value = v; saveRef({ dur: v }); });
 $('refFile').addEventListener('change', async e => {
   const f = e.target.files[0];
   e.target.value = '';
   if (!f) return;
   if (f.size > 40 * 1024 * 1024) { $('refMsg').textContent = 'El archivo es muy grande (máximo 40 MB).'; return; }
-  await saveRef({ blob: f, fileName: f.name });
+  await saveRef({ blob: f, fileName: f.name, start: 0, dur: 6, mark: null });
   $('refFileName').textContent = f.name;
-  $('refMsg').textContent = 'Audio guardado. Ajusta el inicio y la duración, y toca «Escuchar».';
-});
-$('refPlay').addEventListener('click', async () => {
-  if (refSel == null) return;
-  audio();
-  try {
-    const r = await refs.playRef(refSel);
-    if (!r.ms) $('refMsg').textContent = 'Esta nota aún no tiene audio. Solo suena la nota.';
-    play([midiIn(refSel, 4)], { ref: S().ref, timbre: S().timbre === 'random' ? 'piano' : S().timbre, delay: r.ms ? r.ms / 1000 + 0.35 : 0 });
-  } catch (e) { $('refMsg').textContent = 'No se pudo leer ese audio. Prueba con MP3, M4A o WAV.'; }
+  $('refMsg').textContent = 'Arrastra el recuadro hasta la parte que quieres y coloca la aguja donde cae la nota.';
+  await loadTrim();
 });
 $('refDel').addEventListener('click', async () => {
   if (refSel == null) return;
   try { await refs.delRef(refSel); } catch (e) { /* ignorar */ }
   openRef(refSel);
 });
-$('refClose').addEventListener('click', () => { refSel = null; $('refEd').hidden = true; renderRefGrid(); });
+$('refClose').addEventListener('click', () => { refs.stopSegment(); ph = null; refSel = null; tr = null; $('refEd').hidden = true; renderRefGrid(); });
 function renderNoteGrid() {
   $('noteGrid').innerHTML = store.state.notes.map((n, pc) => `<button class="${n.status}" data-pc="${pc}"><b>${esc(nm(pc))}</b><span>${STATUS_TXT[n.status]}</span></button>`).join('');
 }

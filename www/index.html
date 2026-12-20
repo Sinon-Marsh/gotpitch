@@ -122,12 +122,31 @@
           <label class="btn ghost dark file">Elegir audio<input type="file" id="refFile" accept="audio/*"></label>
           <span id="refFileName" class="dim small"></span>
         </div>
-        <div class="grid">
-          <label class="f">Empieza en (segundos)<input id="refStart" type="number" min="0" step="0.5" inputmode="decimal"></label>
-          <label class="f">Duración (segundos)<input id="refDur" type="number" min="1" max="20" step="0.5" inputmode="decimal"></label>
+        <div class="trim" id="trim" hidden>
+          <div class="tl"><span>Canción completa · arrastra el recuadro</span><span id="tTotal"></span></div>
+          <canvas id="ov" class="ov" aria-label="Onda de la canción completa con el fragmento elegido"></canvas>
+          <div class="tl"><span>Fragmento <b id="tRange"></b></span><span>Aguja <b id="tMark"></b></span></div>
+          <canvas id="zm" class="zm" aria-label="Fragmento ampliado; toca para mover la aguja"></canvas>
+          <div class="nudge">
+            <button class="btn ghost dark" id="nL2" aria-label="Aguja medio segundo antes">−0.5 s</button>
+            <button class="btn ghost dark" id="nL1" aria-label="Aguja un poco antes">−0.05</button>
+            <button class="btn ghost dark" id="nR1" aria-label="Aguja un poco después">+0.05</button>
+            <button class="btn ghost dark" id="nR2" aria-label="Aguja medio segundo después">+0.5 s</button>
+          </div>
+          <label class="f">Duración del fragmento: <b id="tDur"></b><input type="range" id="refDur" min="1" max="20" step="0.5"></label>
+
+          <div class="check">
+            <div class="chroma" id="chroma"></div>
+            <p class="verdict" id="verdict"></p>
+          </div>
+          <div class="acts">
+            <button class="btn ghost dark" id="tMoment">Aguja + nota</button>
+            <button class="btn ghost dark" id="tFind">Buscar la nota cerca</button>
+          </div>
+          <p class="dim small">El análisis es una estimación. En una mezcla con muchos instrumentos puede confundir la nota con su quinta o con el acorde de fondo; confírmalo de oído con «Aguja + nota».</p>
         </div>
         <div class="acts">
-          <button class="btn" id="refPlay">Escuchar</button>
+          <button class="btn" id="refPlay">Escuchar fragmento + nota</button>
           <button class="btn ghost dark" id="refDel">Quitar referencia</button>
           <button class="btn ghost dark" id="refClose">Listo</button>
         </div>

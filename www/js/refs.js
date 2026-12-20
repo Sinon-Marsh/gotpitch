@@ -31,7 +31,7 @@ export const getRef = pc => tx('readonly', s => s.get(pc));
 export const allRefs = () => tx('readonly', s => s.getAll());
 export const delRef = pc => { buffers.delete(pc); return tx('readwrite', s => s.delete(pc)); };
 
-// Guarda o actualiza la referencia de una nota. fields: { label, blob, fileName, start, dur }
+// Guarda o actualiza la referencia de una nota. fields: { label, blob, fileName, start, dur, mark }
 export async function putRef(pc, fields) {
   const old = (await getRef(pc)) || { pc, label: '', start: 0, dur: 6 };
   const ref = { ...old, ...fields, pc };
@@ -40,32 +40,46 @@ export async function putRef(pc, fields) {
   return ref;
 }
 
-async function decode(ref) {
-  const c = buffers.get(ref.pc);
-  if (c && c.file === ref.fileName) return c.buf;
+// Audio decodificado de la referencia, o null si no hay.
+export async function getBuffer(pc) {
+  const ref = await getRef(pc);
+  if (!ref || !ref.blob) return { ref, buf: null };
+  const c = buffers.get(pc);
+  if (c && c.file === ref.fileName) return { ref, buf: c.buf };
   const ab = await ref.blob.arrayBuffer();
   const buf = await new Promise((res, rej) => audio().decodeAudioData(ab, res, rej));
-  buffers.set(ref.pc, { file: ref.fileName, buf });
-  return buf;
+  buffers.set(pc, { file: ref.fileName, buf });
+  return { ref, buf };
 }
 
-// Toca el fragmento. Devuelve su duración en ms, o 0 si no hay audio.
-export async function playRef(pc) {
-  let ref;
-  try { ref = await getRef(pc); } catch (e) { return { ms: 0, ref: null }; }
-  if (!ref || !ref.blob) return { ms: 0, ref };
-  const buf = await decode(ref);
+let current = null;
+export function stopSegment() { try { current && current.stop(); } catch (e) { /* ya terminó */ } current = null; }
+
+// Toca un tramo del audio con entrada y salida suaves. Devuelve { t (hora de inicio en el AudioContext), ms }.
+export function playSegment(buf, offset, dur) {
   const ctx = audio();
-  const start = Math.max(0, Math.min(+ref.start || 0, buf.duration - 0.1));
-  const dur = Math.max(0.3, Math.min(+ref.dur || 6, 20, buf.duration - start));
+  stopSegment();
+  offset = Math.max(0, Math.min(offset, buf.duration - 0.05));
+  dur = Math.max(0.2, Math.min(dur, buf.duration - offset));
   const src = ctx.createBufferSource(), g = ctx.createGain();
-  const t = ctx.currentTime + 0.05;
+  const t = ctx.currentTime + 0.05, fade = Math.min(0.4, dur / 4);
   src.buffer = buf;
   g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(0.9, t + 0.05);
-  g.gain.setValueAtTime(0.9, t + dur - 0.4);
+  g.gain.linearRampToValueAtTime(0.9, t + 0.03);
+  g.gain.setValueAtTime(0.9, t + dur - fade);
   g.gain.linearRampToValueAtTime(0, t + dur);
   src.connect(g); g.connect(ctx.destination);
-  src.start(t, start, dur);
-  return { ms: dur * 1000, ref };
+  src.start(t, offset, dur);
+  current = src;
+  return { t, ms: dur * 1000 };
+}
+
+// Toca el fragmento elegido. Devuelve su duración en ms, o 0 si no hay audio.
+export async function playRef(pc) {
+  let r;
+  try { r = await getBuffer(pc); } catch (e) { return { ms: 0, ref: null }; }
+  if (!r.buf) return { ms: 0, ref: r.ref };
+  const start = Math.max(0, +r.ref.start || 0), dur = Math.min(+r.ref.dur || 6, 20);
+  const p = playSegment(r.buf, start, dur);
+  return { ms: p.ms, ref: r.ref };
 }
