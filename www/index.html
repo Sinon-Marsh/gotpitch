@@ -28,9 +28,9 @@
     </header>
 
     <div class="card learnCard" id="learnCard"></div>
-    <div class="anchors" id="anchors"></div>
 
     <div class="prompt">
+      <div class="eq" id="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       <h1 class="q" id="msg">¿Lista tu oreja?</h1>
       <p class="sub" id="sub">Toca «Empezar» y escucha.</p>
       <div class="pills">
@@ -44,14 +44,14 @@
     <!-- Acierto -->
     <div class="hit" id="hit" hidden>
       <div class="hitTop">
-        <div class="check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg></div>
+        <div class="checkWrap" id="checkWrap"><div class="check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg></div></div>
         <div class="hitNote" id="hitNote">Re</div>
         <p class="sub" id="hitSub"></p>
       </div>
       <div class="card refCard" id="hitRef">
         <div class="refHead">
           <span class="tile purple"><svg viewBox="0 0 24 24" class="i20 white" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>
-          <div class="grow"><div class="lbl">Tu referencia</div><div class="ttl" id="hitLabel"></div></div>
+          <div class="grow"><div class="ttl" id="hitLabel">Tu referencia</div></div>
           <span class="lbl" id="hitTime"></span>
         </div>
         <div class="bars" id="hitBars" role="img" aria-label="Fragmento de referencia"></div>
