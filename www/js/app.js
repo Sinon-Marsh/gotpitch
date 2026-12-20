@@ -49,7 +49,7 @@ let blockRes = [], blockDone = [];
 function renderLearnCard() {
   const st = store.state, L = st.learning;
   const card = $('learnCard');
-  $('streak').textContent = `Racha ${streak}`;
+  renderDayChip();
   card.hidden = L == null;
   if (L == null) { card.dataset.l = ''; return; }
   const h = st.notes[L].hist, ok = h.reduce((a, b) => a + b, 0);
@@ -79,7 +79,31 @@ function renderLearnCard() {
   requestAnimationFrame(() => requestAnimationFrame(() => card.querySelector('.fg').setAttribute('stroke-dasharray', dash)));
 }
 
-function bumpStreak() { const c = $('streak').parentElement; c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); }
+function bumpStreak() { replay($('dayChip'), 'bump'); }
+
+/* ---- Racha diaria ---- */
+const daysTxt = n => `${n} ${n === 1 ? 'día' : 'días'}`;
+function renderDayChip() {
+  const p = store.todayProgress(), C = 2 * Math.PI * 7.5;
+  $('dayArc').style.strokeDasharray = `${(Math.min(1, p.count / p.goal) * C).toFixed(1)} ${C.toFixed(1)}`;
+  $('streak').textContent = daysTxt(p.streak);
+  $('dayChip').classList.toggle('done', p.done);
+}
+// Registrar con esto: celebra si la respuesta completa la meta de hoy.
+function withGoal(fn) {
+  const before = store.dayDone(store.today());
+  const r = fn();
+  if (store.checkGoal(before)) {
+    const n = store.dayStreak();
+    setTimeout(() => { toast(`¡Meta de hoy cumplida! Llevas ${daysTxt(n)} seguido${n === 1 ? '' : 's'}`, 4500); replay($('dayChip'), 'bump'); }, 600);
+  }
+  renderDayChip();
+  return r;
+}
+$('dayChip').addEventListener('click', () => {
+  const p = store.todayProgress();
+  toast(p.done ? `Meta de hoy cumplida · racha de ${daysTxt(p.streak)}` : `Hoy: ${p.count} de ${p.goal} · racha de ${daysTxt(p.streak)}`);
+});
 
 // Reinicia una animación de entrada sobre un elemento.
 function replay(el, cls = 'anim') { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
@@ -172,7 +196,7 @@ function answer(pc) {
   const ms = Math.max(0, performance.now() - t0);
   if (S().block) return answerBlock(pc, ms);
   const ok = pc === cur.pc;
-  const done = store.recordAnswer(cur.pc, pc, ms);
+  const done = withGoal(() => store.recordAnswer(cur.pc, pc, ms));
   streak = ok ? streak + 1 : 0;
   if (streak > store.state.best) { store.state.best = streak; store.save(); }
   drawKb(true);
@@ -199,7 +223,7 @@ function answer(pc) {
 
 function answerBlock(pc, ms) {
   const ok = pc === cur.pc;
-  const done = store.recordAnswer(cur.pc, pc, ms);
+  const done = withGoal(() => store.recordAnswer(cur.pc, pc, ms));
   if (done) { store.promote(cur.pc); blockDone.push(cur.pc); }
   blockRes.push({ midi: cur.midi, pc, ok });
   // Sin revelar si fue correcto: solo se marca brevemente la tecla tocada.
@@ -237,52 +261,72 @@ function heardTime() {
 }
 // Onda que corre de derecha a izquierda bajo una aguja fija al centro.
 // Devuelve una función que dibuja el instante t (segundos del audio).
-// Momentos del audio donde domina la nota pc: lista de [inicio, fin] en segundos.
+// Momentos del audio donde suena la nota pc, como lista de [inicio, fin] en segundos.
+// Mide cada nota en su octava, con su fundamental y sus armónicos. Si marcaste la nota con la
+// aguja, ese instante sirve de muestra: se buscan los momentos en que esa misma nota, en esa
+// misma octava, suena con una fuerza parecida y destaca sobre el resto.
 const occCache = new Map();
-function occurrences(buf, from, to, pc) {
-  const key = `${pc}|${from.toFixed(2)}|${to.toFixed(2)}|${buf.length}|${S().ref}`;
+function occurrences(buf, from, to, pc, mark) {
+  const key = `${pc}|${from.toFixed(2)}|${to.toFixed(2)}|${buf.length}|${S().ref}|${mark}`;
   if (occCache.has(key)) return occCache.get(key);
-  const H = 0.04, out = [], frames = [];
-  for (let t = from; t <= to; t += H) {
+  const H = 0.03, frames = [], LO = analysis.SAL_LO;
+  for (let t = from; t <= to + 1e-9; t += H) {
     const a = analysis.chromaAt(buf, t, S().ref);
-    const v = a.chroma[pc], top = Math.max(...a.chroma);
-    frames.push({ t, v, top, rank: a.chroma.filter(x => x > v).length, loud: a.rms > 0.006 });
+    frames.push({ t, raw: a.raw, max: a.rawMax, loud: a.rms > 0.005 });
   }
-  // Nivel "de fondo" de la nota en este fragmento: si un acorde la contiene todo el tiempo, no cuenta como aparición.
-  const vs = frames.map(f => f.v).sort((x, y) => x - y);
-  const base = Math.min(0.2, vs[Math.floor(vs.length / 2)] || 0);
-  const need = Math.max(0.14, base + 0.06);
-  const keep = need * 0.6;                                   // umbral más bajo para seguir dentro de una aparición
-  const isStart = f => f.loud && f.v >= need && (f.rank === 0 || (f.rank === 1 && f.v >= 0.85 * f.top));
-  const isKeep = f => f.loud && f.v >= keep && f.rank <= 1 && f.v >= 0.6 * f.top;
+  const octs = [];
+  for (let m = LO; m <= analysis.SAL_HI; m++) if (m % 12 === pc) octs.push(m);
+  // Octava de referencia y fuerza de la muestra.
+  let mm, sRef, rRef;
+  if (mark != null) {
+    let best = null;
+    for (const d of [-0.06, -0.03, 0, 0.03, 0.06]) {
+      const a = analysis.chromaAt(buf, mark + d, S().ref);
+      for (const m of octs) { const v = a.raw[m - LO]; if (!best || v > best.v) best = { v, m, r: v / a.rawMax }; }
+    }
+    mm = best.m; sRef = best.v; rRef = best.r;
+  } else {
+    // Sin marca: la octava en la que la nota más destaca dentro del fragmento.
+    const score = octs.map(m => { const vs = frames.map(f => f.raw[m - LO] / f.max).sort((x, y) => y - x); return vs[Math.floor(vs.length * 0.1)] || 0; });
+    mm = octs[score.indexOf(Math.max(...score))];
+    const abs = frames.map(f => f.raw[mm - LO]).sort((x, y) => y - x);
+    sRef = abs[Math.floor(abs.length * 0.1)] || 1; rRef = 1;
+  }
+  // La misma nota una octava arriba o abajo también cuenta, pero solo si es claramente la que más suena.
+  const alt = f => Math.max(f.raw[mm + 12 - LO] || 0, f.raw[mm - 12 - LO] || 0);
+  const val = f => { const a = alt(f); return a / f.max >= 0.95 ? Math.max(f.raw[mm - LO], a) : f.raw[mm - LO]; };
+  const out = [];
   let cur = null;
   for (const f of frames) {
-    if (cur ? isKeep(f) || isStart(f) : isStart(f)) { if (cur) cur[1] = f.t; else { cur = [f.t, f.t]; out.push(cur); } }
+    const v = val(f), r = v / f.max;
+    const on = f.loud && (cur
+      ? v >= 0.3 * sRef && r >= 0.5 * Math.min(1, rRef)
+      : v >= 0.45 * sRef && r >= Math.max(0.6, 0.8 * Math.min(1, rRef)));
+    if (on) { if (cur) cur[1] = f.t; else { cur = [f.t, f.t]; out.push(cur); } }
     else cur = null;
   }
-  // Une apariciones separadas por un hueco corto si en ese hueco no se impone otra nota.
+  // Une apariciones separadas por un hueco corto si en ese hueco la nota no se apaga ni se impone otra.
   for (let i = out.length - 2; i >= 0; i--) {
     const [a0, a1] = out[i], [b0, b1] = out[i + 1];
-    if (b0 - a1 > 0.6) continue;
-    const gap = frames.filter(f => f.t > a1 && f.t < b0);
-    let other = 0, run = 0;
-    for (const f of gap) { run = f.loud && f.rank > 0 && f.v < 0.5 * f.top && f.top >= need * 1.4 ? run + 1 : 0; other = Math.max(other, run); }
-    if (other < 3) { out[i] = [a0, b1]; out.splice(i + 1, 1); }
+    if (b0 - a1 > 0.5) continue;
+    let run = 0, worst = 0;
+    for (const f of frames) if (f.t > a1 && f.t < b0) { run = !f.loud || val(f) / f.max < 0.4 ? run + 1 : 0; worst = Math.max(worst, run); }
+    if (worst < 4) { out[i] = [a0, b1]; out.splice(i + 1, 1); }
   }
-  const res = out.filter(([a, b]) => b - a >= 0.08).map(([a, b]) => [a - H / 2, b + H / 2]);
+  const res = out.filter(([a, b]) => b - a >= 0.06).map(([a, b]) => [a - H / 2, b + H / 2]);
   occCache.set(key, res);
   return res;
 }
 
+const MARK_RED = '#FF3B30';
 function makeScrollWave(buf, start, dur, mark, label, pc) {
   const cv = $('hitWave'), WIN = 2.4, STEP = 0.025;         // 2.4 s visibles, una barra cada 25 ms
   const from = Math.max(0, start - WIN / 2), to = Math.min(buf.duration, start + dur + WIN / 2);
   const n = Math.max(1, Math.round((to - from) / STEP));
   const pk = analysis.peaks(buf, from, to, n), mx = Math.max(...pk) || 1;
-  const occ = occurrences(buf, start, start + dur, pc);
+  const occ = occurrences(buf, start, start + dur, pc, mark);
   const inOcc = bt => occ.some(([a, b]) => bt >= a && bt <= b);
   const waveCol = cssColor('--wave'), ink = cssColor('--ink');
-  const markCol = ink;                                      // tu marca: línea punteada del color del texto
   return t => {
     const [w, h, dpr] = sizeCanvas(cv);
     if (!w) return;
@@ -301,19 +345,17 @@ function makeScrollWave(buf, start, dur, mark, label, pc) {
       g.fillStyle = isOcc ? '#6FF7D8' : bt <= t ? '#9E44CF' : waveCol;
       g.beginPath(); g.roundRect(x - bw / 2, mid - a, bw, a * 2, bw / 2); g.fill();
     }
-    // Tu marca de Ajustes: una línea punteada en el instante exacto de la nota.
+    // Tu marca de Ajustes: una línea roja continua en el instante exacto de la nota.
     let flash = 0;
     if (mark != null) {
       const mxp = cx + (mark - t) * pxPerSec;
       flash = Math.max(0, 1 - Math.abs(mark - t) / 0.25);   // la aguja se pinta de menta al cruzarla
       if (mxp > -20 * dpr && mxp < w + 20 * dpr) {
         g.globalAlpha = 1;
-        g.strokeStyle = markCol; g.lineWidth = 2 * dpr;
-        g.setLineDash([4 * dpr, 4 * dpr]);
-        g.beginPath(); g.moveTo(mxp, 20 * dpr); g.lineTo(mxp, h); g.stroke();
-        g.setLineDash([]);
+        g.fillStyle = MARK_RED;
+        g.fillRect(mxp - 1 * dpr, 18 * dpr, 2 * dpr, h - 18 * dpr);
         g.font = `700 ${11 * dpr}px Sora, sans-serif`;
-        g.fillStyle = markCol; g.textAlign = 'center'; g.textBaseline = 'top';
+        g.textAlign = 'center'; g.textBaseline = 'top';
         g.fillText(label, mxp, 2 * dpr);
       }
     }
@@ -347,7 +389,7 @@ async function showHit(c, ms, done) {
   $('hit').hidden = false;
   burst();
   $('hitNote').textContent = nm(c.pc);
-  $('hitSub').textContent = `${fn(c.midi)} · ${(ms / 1000).toFixed(1)} s · racha ${streak}`;
+  $('hitSub').textContent = `${fn(c.midi)}${ms > 50 ? ` · ${(ms / 1000).toFixed(1)} s` : ''} · ${streak} seguida${streak === 1 ? '' : 's'}`;
   $('stepNote').textContent = `Nota ${fn(c.midi)}`;
   $('stepFrag').className = 'tag purple'; $('stepNote').className = 'tag';
   let r = { buf: null, ref: null };
@@ -480,7 +522,7 @@ function lock(mf) {
   endMic();
   locked = true;
   const d = distToPc(mf, sTarget), cents = Math.round(d * 100), ok = Math.abs(d) <= 0.5;
-  store.recordSing(sTarget, ok, Math.abs(cents));
+  withGoal(() => store.recordSing(sTarget, ok, Math.abs(cents)));
   needleAt(d, !ok);
   setArc(1, ok ? '' : 'var(--bad)');
   replay($('v-sing').querySelector('.ringWrap'), ok ? 'win' : 'lose');
@@ -512,11 +554,12 @@ function renderStats() {
   const st = store.state;
   const tot = st.notes.reduce((a, n) => a + n.n, 0), ok = st.notes.reduce((a, n) => a + n.ok, 0);
   const anchors = st.notes.filter(n => n.status === 'ancla').length;
+  const tp = store.todayProgress();
   $('bigStats').innerHTML = [
-    [`${anchors}/12`, 'notas ancla'],
+    [daysTxt(tp.streak), `racha · mejor ${st.bestDays || tp.streak}`],
+    [`${Math.min(tp.count, 999)}/${tp.goal}`, tp.done ? 'meta de hoy ✓' : 'meta de hoy'],
     [tot ? Math.round((ok / tot) * 100) + '%' : '–', 'precisión'],
-    [st.best, 'mejor racha'],
-  ].map(([b, s]) => `<div><b>${esc(b)}</b><span>${s}</span></div>`).join('');
+  ].map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
 
   $('tiles').innerHTML = st.notes.map((n, pc) => {
     const p = n.n ? Math.round((n.ok / n.n) * 100) + '%' : '—';
@@ -528,11 +571,12 @@ function renderStats() {
   for (let i = 13; i >= 0; i--) {
     const d = new Date(); d.setDate(d.getDate() - i);
     const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const v = st.days[k], pct = v && v.n ? Math.round((v.ok / v.n) * 100) : 0;
+    const cnt = store.dayCount(k), done = cnt >= S().goal, f = Math.min(1, cnt / S().goal);
     const wd = d.toLocaleDateString('es', { weekday: 'narrow' });
-    cols.push(`<div title="${esc(d.toLocaleDateString('es'))}"><em>${v && v.n ? pct : ''}</em><i class="${!v || !v.n ? 'none' : i === 0 ? 'today' : ''}" style="--i:${13 - i};height:${v && v.n ? Math.max(4, pct) : 3}%"></i><span>${esc(wd)}</span></div>`);
+    cols.push(`<div title="${esc(d.toLocaleDateString('es'))}"><em>${cnt || ''}</em><i class="${!cnt ? 'none' : done ? 'done' : ''}" style="--i:${13 - i};height:${cnt ? Math.max(6, Math.round(f * 100)) : 3}%"></i><span>${esc(wd)}</span></div>`);
   }
   $('dayCols').innerHTML = cols.join('');
+  $('daysCap').textContent = `Respuestas por día · meta ${S().goal} · menta = cumplida`;
 
   const top = Object.entries(st.conf).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const mx = top.length ? top[0][1] : 1;
@@ -577,6 +621,18 @@ function segment(id, options, key, after) {
   };
 }
 
+function segmentNum(id, values, key, after) {
+  const el = $(id);
+  el.innerHTML = values.map(v => `<button data-v="${v}" aria-pressed="${S()[key] === v}">${v}</button>`).join('');
+  el.onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    S()[key] = +b.dataset.v; store.save();
+    segmentNum(id, values, key, after);
+    after && after();
+  };
+}
+
 function renderSettings() {
   $('noteGrid').innerHTML = store.state.notes.map((n, pc) => `<button class="${n.status}" data-pc="${pc}"><b>${esc(nm(pc))}</b><span style="font-size:12px;font-weight:500">${n.status}</span></button>`).join('');
   $('timbreOpts').innerHTML = [['piano', 'Piano'], ['sine', 'Pura'], ['organ', 'Órgano'], ['string', 'Cuerda'], ['random', 'Aleatorio']]
@@ -587,6 +643,7 @@ function renderSettings() {
   $('refTxt').textContent = `${S().ref} Hz`;
   segment('namesSeg', [['sol', 'Do Re Mi'], ['let', 'C D E']], 'names', () => { renderSettings(); renderLearnCard(); drawKb(); });
   segment('apSeg', [['system', 'Sistema'], ['dark', 'Oscuro'], ['light', 'Claro']], 'ap', applyAppearance);
+  segmentNum('goalSeg', [10, 20, 40, 60], 'goal', () => renderDayChip());
   segment('eraserSeg', [['tones', 'Tonos'], ['noise', 'Ruido'], ['off', 'Nada']], 'eraser');
   for (const k of ['jump', 'block', 'autoNext', 'showAll', 'confirm']) $(k).checked = !!S()[k];
   showTab('setTabs', 's-', setTab);
@@ -788,17 +845,15 @@ function commitTrim() { if (tr) saveRef({ start: tr.start, dur: tr.dur, mark: tr
 function analyze() {
   if (!tr) return;
   const a = analysis.chromaAt(tr.buf, tr.mark, S().ref);
-  const max = Math.max(...a.chroma) || 1;
-  const top = a.chroma.indexOf(Math.max(...a.chroma));
-  const silent = a.rms < 0.005;
-  $('chroma').innerHTML = a.chroma.map((v, i) =>
-    `<div class="${i === top && !silent ? 'top' : ''} ${i === refSel ? 'tg' : ''}"><i style="height:calc(${Math.round((v / max) * 100)}% - 14px)"></i><span>${esc(nm(i))}</span></div>`).join('');
-  const rank = [...a.chroma.keys()].sort((x, y) => a.chroma[y] - a.chroma[x]).indexOf(refSel);
-  const c = Math.round(a.cents[top]);
+  const sal = a.sal, top = sal.indexOf(1), silent = a.rms < 0.005;
+  $('chroma').innerHTML = sal.map((v, i) =>
+    `<div class="${i === top && !silent ? 'top' : ''} ${i === refSel ? 'tg' : ''}"><i style="height:calc(${Math.round(v * v * 100)}% - 14px)"></i><span>${esc(nm(i))}</span></div>`).join('');
+  const rank = sal.filter(x => x > sal[refSel]).length;
+  const c = Math.round(a.cents[refSel]);
   const v = $('verdict'), t = $('verdictTxt');
   if (silent) { v.className = 'verdict'; v.textContent = 'Silencio'; t.textContent = 'No suena nada en la aguja.'; }
-  else if (top === refSel) { v.className = 'verdict y'; v.innerHTML = `${SVG('<path d="m5 12 5 5L20 7"/>', 'i14')}Coincide`; t.textContent = `Domina ${nm(top)}, ${c >= 0 ? '+' : ''}${c} cents`; }
-  else if (rank === 1) { v.className = 'verdict n'; v.textContent = 'Casi'; t.textContent = `Suena ${nm(refSel)}, pero domina ${nm(top)}`; }
+  else if (rank === 0) { v.className = 'verdict y'; v.innerHTML = `${SVG('<path d="m5 12 5 5L20 7"/>', 'i14')}Coincide`; t.textContent = `Domina ${nm(refSel)}${a.chroma[refSel] > 0.05 ? `, ${c >= 0 ? '+' : ''}${c} cents` : ''}`; }
+  else if (rank === 1 && sal[refSel] >= 0.8) { v.className = 'verdict n'; v.textContent = 'Casi'; t.textContent = `Suena ${nm(refSel)}, pero domina ${nm(top)}`; }
   else { v.className = 'verdict n'; v.textContent = 'No coincide'; t.textContent = `Domina ${nm(top)}`; }
 }
 let aT = 0;

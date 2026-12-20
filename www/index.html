@@ -24,7 +24,10 @@
   <section class="view" id="v-learn">
     <header class="bar">
       <span class="brand">GotPitch</span>
-      <span class="chip"><svg viewBox="0 0 24 24" class="i14 mint" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span id="streak">Racha 0</span></span>
+      <button class="chip btnChip dayChip" id="dayChip" aria-label="Racha diaria">
+        <svg viewBox="0 0 20 20" class="dayRing" aria-hidden="true"><circle cx="10" cy="10" r="7.5" class="bg"/><circle cx="10" cy="10" r="7.5" class="fg" id="dayArc" transform="rotate(-90 10 10)"/><path d="M11 4.8 7 11h3l-.6 4.2L13.4 9h-3z" class="bolt"/></svg>
+        <span id="streak">0 días</span>
+      </button>
     </header>
 
     <div class="card learnCard" id="learnCard"></div>
@@ -107,7 +110,7 @@
     </div>
     <div class="panel" id="p-days" hidden>
       <div class="cols" id="dayCols"></div>
-      <p class="lbl center">Precisión por día · últimos 14 días</p>
+      <p class="lbl center" id="daysCap">Respuestas por día · últimos 14 días</p>
     </div>
     <div class="panel" id="p-conf" hidden>
       <div class="confList" id="confList"></div>
@@ -146,6 +149,8 @@
     </div>
 
     <div class="panel" id="s-practica" hidden>
+      <div class="lbl">Meta diaria para tu racha</div>
+      <div class="segS full four" id="goalSeg"></div>
       <div class="lbl">Entre nota y nota</div>
       <div class="segS full" id="eraserSeg"></div>
       <p class="lbl small">Borra de tu memoria la nota anterior para que no uses el intervalo.</p>

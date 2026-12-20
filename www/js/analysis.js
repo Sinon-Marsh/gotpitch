@@ -66,7 +66,35 @@ export function chromaAt(buf, t, ref = 440) {
     cents[i] = chroma[i] ? cents[i] / chroma[i] : 0;
     chroma[i] = sum ? chroma[i] / sum : 0;
   }
-  return { chroma, cents, rms };
+  const sv = salience(mag, sr, N, ref);
+  return { chroma, cents, rms, sal: sv.pcs, raw: sv.raw, rawMax: sv.max };
+}
+
+// Prominencia de cada nota (0 a 1, la más fuerte = 1). Para cada nota y cada octava suma la
+// energía de su fundamental y sus armónicos; así un armónico (por ejemplo la quinta que suena
+// dentro de un Mi) no se confunde con otra nota, y la misma nota cuenta en cualquier octava.
+const W = [1, 0.8, 0.64, 0.51, 0.41, 0.33];
+export const SAL_LO = 28, SAL_HI = 92;   // notas MIDI analizadas: de Mi1 a La♭6
+function salience(mag, sr, N, ref) {
+  const half = mag.length, out = new Array(12).fill(0), tol = 2 ** (35 / 1200) - 1;
+  const raw = new Float32Array(SAL_HI - SAL_LO + 1);
+  for (let m = SAL_LO; m <= SAL_HI; m++) {                       // de Mi1 (41 Hz) a La♭6 (1661 Hz)
+    const f0 = ref * 2 ** ((m - 69) / 12);
+    let s = 0;
+    for (let h = 1; h <= 6; h++) {
+      const f = f0 * h, c = (f * N) / sr;
+      if (c >= half - 1) break;
+      const r = Math.max(1, Math.round(c * tol));
+      let pk = 0;
+      for (let k = Math.max(1, Math.round(c) - r); k <= Math.min(half - 1, Math.round(c) + r); k++) if (mag[k] > pk) pk = mag[k];
+      s += W[h - 1] * Math.sqrt(pk);
+    }
+    raw[m - SAL_LO] = s;
+    const pc = m % 12;
+    if (s > out[pc]) out[pc] = s;
+  }
+  const mx = Math.max(...out) || 1;
+  return { pcs: out.map(v => v / mx), raw, max: mx };
 }
 
 // Busca cerca de t el instante donde más domina la nota pc.
@@ -77,7 +105,7 @@ export function findNear(buf, t, pc, ref = 440, span = 1.5, lo = 0, hi = buf.dur
     if (x < lo || x > hi) continue;
     const a = chromaAt(buf, x, ref);
     if (a.rms < 0.005) continue;
-    const score = a.chroma[pc] - Math.abs(dt) * 0.02;
+    const score = a.sal[pc] - Math.abs(dt) * 0.02;
     if (score > best.score) best = { t: x, score };
   }
   return best.t;

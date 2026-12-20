@@ -13,7 +13,7 @@ const ANCHORS = [2, 4, 5, 7, 9, 10]; // Re, Mi, Fa, Sol, La, Si♭
 function fresh() {
   return {
     v: 1,
-    settings: { names: 'sol', ref: 440, timbre: 'piano', oMin: 3, oMax: 5, eraser: 'tones', jump: true, confirm: true, block: false, showAll: false, autoNext: true, ap: 'system' },
+    settings: { names: 'sol', ref: 440, timbre: 'piano', oMin: 3, oMax: 5, eraser: 'tones', jump: true, confirm: true, block: false, showAll: false, autoNext: true, ap: 'system', goal: 20 },
     notes: Array.from({ length: 12 }, (_, pc) => ({
       status: ANCHORS.includes(pc) ? 'ancla' : 'pendiente',
       n: 0, ok: 0, hist: [], time: 0,
@@ -24,6 +24,7 @@ function fresh() {
     days: {},
     log: [],      // eventos: notas desbloqueadas, etc.
     best: 0,
+    bestDays: 0,
   };
 }
 
@@ -43,7 +44,7 @@ function merge(base, j) {
   delete js.noise;
   Object.assign(base.settings, js);
   if (Array.isArray(j.notes)) j.notes.forEach((n, i) => base.notes[i] && Object.assign(base.notes[i], n));
-  for (const k of ['learning', 'conf', 'days', 'log', 'best']) if (k in j) base[k] = j[k];
+  for (const k of ['learning', 'conf', 'days', 'log', 'best', 'bestDays']) if (k in j) base[k] = j[k];
   return base;
 }
 
@@ -131,3 +132,34 @@ export function pickTarget(last) {
 }
 
 export const poolPcs = () => state.notes.map((n, pc) => (n.status !== 'pendiente' ? pc : -1)).filter(pc => pc >= 0);
+
+/* ---- Racha diaria ---- */
+const keyOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const dayCount = k => { const d = state.days[k]; return d ? d.n + d.sn : 0; };
+export const dayDone = k => dayCount(k) >= state.settings.goal;
+
+// Días seguidos cumpliendo la meta. Si hoy aún no la cumples, la racha sigue viva desde ayer.
+export function dayStreak() {
+  const d = new Date();
+  if (!dayDone(keyOf(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (dayDone(keyOf(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+
+export function todayProgress() {
+  const count = dayCount(today()), goal = state.settings.goal;
+  return { count, goal, done: count >= goal, streak: dayStreak() };
+}
+
+// Llamar después de registrar una respuesta: true si con ella se acaba de cumplir la meta de hoy.
+export function checkGoal(before) {
+  const now = dayDone(today());
+  if (now && !before) {
+    const s = dayStreak();
+    if (s > (state.bestDays || 0)) state.bestDays = s;
+    save();
+    return true;
+  }
+  return false;
+}
