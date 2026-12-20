@@ -295,13 +295,16 @@ function occurrences(buf, from, to, pc, mark) {
   // La misma nota una octava arriba o abajo también cuenta, pero solo si es claramente la que más suena.
   const alt = f => Math.max(f.raw[mm + 12 - LO] || 0, f.raw[mm - 12 - LO] || 0);
   const val = f => { const a = alt(f); return a / f.max >= 0.95 ? Math.max(f.raw[mm - LO], a) : f.raw[mm - LO]; };
+  // Nivel de fondo de esa nota en el fragmento (lo que suena "siempre"): solo cuenta lo que sobresale de ahí.
+  const vals = frames.map(f => (f.loud ? val(f) : 0)).sort((x, y) => x - y);
+  const base = vals[Math.floor(vals.length * 0.35)] || 0;
+  const span = Math.max(0, sRef - base);
+  const startAt = base + 0.45 * span, keepAt = base + 0.3 * span;
   const out = [];
   let cur = null;
   for (const f of frames) {
     const v = val(f), r = v / f.max;
-    const on = f.loud && (cur
-      ? v >= 0.3 * sRef && r >= 0.5 * Math.min(1, rRef)
-      : v >= 0.45 * sRef && r >= Math.max(0.6, 0.8 * Math.min(1, rRef)));
+    const on = f.loud && span > 0 && (cur ? v >= keepAt && r >= 0.45 : v >= startAt && r >= 0.6);
     if (on) { if (cur) cur[1] = f.t; else { cur = [f.t, f.t]; out.push(cur); } }
     else cur = null;
   }
@@ -310,8 +313,8 @@ function occurrences(buf, from, to, pc, mark) {
     const [a0, a1] = out[i], [b0, b1] = out[i + 1];
     if (b0 - a1 > 0.5) continue;
     let run = 0, worst = 0;
-    for (const f of frames) if (f.t > a1 && f.t < b0) { run = !f.loud || val(f) / f.max < 0.4 ? run + 1 : 0; worst = Math.max(worst, run); }
-    if (worst < 4) { out[i] = [a0, b1]; out.splice(i + 1, 1); }
+    for (const f of frames) if (f.t > a1 && f.t < b0) { run = !f.loud || val(f) < keepAt || val(f) / f.max < 0.4 ? run + 1 : 0; worst = Math.max(worst, run); }
+    if (worst < 3) { out[i] = [a0, b1]; out.splice(i + 1, 1); }
   }
   const res = out.filter(([a, b]) => b - a >= 0.06).map(([a, b]) => [a - H / 2, b + H / 2]);
   occCache.set(key, res);
