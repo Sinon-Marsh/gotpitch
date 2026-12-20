@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Oído Absoluto</title>
+<meta name="description" content="Entrena tu oído absoluto aprendiendo una nota a la vez.">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<main>
+  <!-- APRENDER -->
+  <section class="view" id="v-learn">
+    <div class="stage">
+      <div class="learnHead" id="learnHead"></div>
+
+      <div id="chooser" class="chooser" hidden>
+        <h2>Elige tu siguiente nota</h2>
+        <p class="dim">Se practicará mezclada con tus notas ancla hasta que la domines.</p>
+        <div class="choices" id="choices"></div>
+      </div>
+
+      <div id="quiz">
+        <div class="prompt">
+          <div>
+            <div class="msg" id="msg">Toca «Empezar»</div>
+            <div class="sub" id="sub">Escucha y toca la nota en el teclado.</div>
+          </div>
+          <div class="acts">
+            <button class="btn ghost" id="replay" disabled>Repetir</button>
+            <button class="btn" id="next">Empezar</button>
+          </div>
+        </div>
+        <div class="kb" id="kb"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CANTAR -->
+  <section class="view" id="v-sing" hidden>
+    <div class="stage singStage">
+      <p class="dim">Canta esta nota, sin escucharla antes:</p>
+      <div class="target" id="singTarget">—</div>
+      <div class="meter">
+        <div class="scale"><span>−1 st</span><span>afinada</span><span>+1 st</span></div>
+        <div class="track"><i class="zone"></i><b id="needle"></b></div>
+        <div class="heard" id="heard">Toca «Cantar» y sostén la nota</div>
+      </div>
+      <div class="acts center">
+        <button class="btn ghost" id="singNew">Otra nota</button>
+        <button class="btn" id="singGo">Cantar</button>
+      </div>
+      <div class="sub center" id="singRes"></div>
+    </div>
+  </section>
+
+  <!-- PROGRESO -->
+  <section class="view" id="v-stats" hidden>
+    <div class="pad">
+      <h1>Tu progreso</h1>
+      <div class="big" id="bigStats"></div>
+      <h2>Por nota</h2>
+      <div class="rows" id="noteRows"></div>
+      <h2>Últimos 14 días</h2>
+      <div class="days" id="days"></div>
+      <h2>Confusiones frecuentes</h2>
+      <p id="conf" class="dim"></p>
+      <h2>Notas desbloqueadas</h2>
+      <p id="unlocks" class="dim"></p>
+    </div>
+  </section>
+
+  <!-- AJUSTES -->
+  <section class="view" id="v-settings" hidden>
+    <div class="pad">
+      <h1>Ajustes</h1>
+      <h2>Tus notas</h2>
+      <p class="dim">Toca una nota para cambiar su estado: pendiente → aprendiendo → ancla. Solo una puede estar en aprendizaje.</p>
+      <div class="noteGrid" id="noteGrid"></div>
+
+      <h2>Sonido</h2>
+      <div class="grid">
+        <label class="f">Timbre<select id="timbre"><option value="piano">Piano</option><option value="sine">Senoidal (pura)</option><option value="organ">Órgano</option><option value="string">Cuerda</option><option value="random">Aleatorio cada vez</option></select></label>
+        <label class="f">Octava más grave<select id="oMin"></select></label>
+        <label class="f">Octava más aguda<select id="oMax"></select></label>
+        <label class="f">La de referencia (Hz)<input id="ref" type="number" min="400" max="480" step="1" inputmode="numeric"></label>
+        <label class="f">Notación<select id="names"><option value="sol">Do Re Mi</option><option value="let">C D E</option></select></label>
+      </div>
+      <div class="checks">
+        <label class="chk"><input type="checkbox" id="noise">Ruido antes de cada nota</label>
+        <label class="chk"><input type="checkbox" id="showAll">Mostrar las 12 teclas aunque no las practique</label>
+        <label class="chk"><input type="checkbox" id="autoNext">Pasar a la siguiente al acertar</label>
+      </div>
+      <p class="dim small">El ruido previo borra la memoria de la nota anterior, para que no te apoyes en el intervalo.</p>
+
+      <h2>Datos</h2>
+      <div class="acts">
+        <button class="btn ghost dark" id="export">Exportar</button>
+        <label class="btn ghost dark file">Importar<input type="file" id="import" accept="application/json"></label>
+        <button class="btn ghost dark" id="reset">Borrar todo</button>
+      </div>
+      <p class="dim small" id="dataMsg"></p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" aria-label="Secciones">
+  <a href="#learn" id="t-learn">Aprender</a>
+  <a href="#sing" id="t-sing">Cantar</a>
+  <a href="#stats" id="t-stats">Progreso</a>
+  <a href="#settings" id="t-settings">Ajustes</a>
+</nav>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

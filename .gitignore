@@ -1,0 +1,5 @@
+node_modules/
+.DS_Store
+# Proyectos nativos generados por Capacitor (se pueden versionar más adelante si se personalizan)
+# android/
+# ios/
