@@ -70,31 +70,62 @@ export function chromaAt(buf, t, ref = 440) {
   return { chroma, cents, rms, sal: sv.pcs, raw: sv.raw, rawMax: sv.max };
 }
 
-// Prominencia de cada nota (0 a 1, la más fuerte = 1). Para cada nota y cada octava suma la
-// energía de su fundamental y sus armónicos; así un armónico (por ejemplo la quinta que suena
-// dentro de un Mi) no se confunde con otra nota, y la misma nota cuenta en cualquier octava.
-const W = [1, 0.8, 0.64, 0.51, 0.41, 0.33];
+// Notas que suenan en el instante, una por una: se busca la nota (en su octava) cuya fundamental y
+// armónicos explican más energía, se la "resta" del espectro y se repite. Así el armónico de una nota
+// (por ejemplo el Mi que vibra dentro de un La, o el La que parece haber bajo un Mi) no se cuenta
+// como otra nota. Devuelve la fuerza de cada nota detectada (0 si no se detectó).
+const W = [1, 0.8, 0.64, 0.51, 0.41, 0.33, 0.27, 0.22];
 export const SAL_LO = 28, SAL_HI = 92;   // notas MIDI analizadas: de Mi1 a La♭6
-function salience(mag, sr, N, ref) {
-  const half = mag.length, out = new Array(12).fill(0), tol = 2 ** (35 / 1200) - 1;
-  const raw = new Float32Array(SAL_HI - SAL_LO + 1);
-  for (let m = SAL_LO; m <= SAL_HI; m++) {                       // de Mi1 (41 Hz) a La♭6 (1661 Hz)
-    const f0 = ref * 2 ** ((m - 69) / 12);
-    let s = 0;
-    for (let h = 1; h <= 6; h++) {
-      const f = f0 * h, c = (f * N) / sr;
-      if (c >= half - 1) break;
-      const r = Math.max(1, Math.round(c * tol));
-      let pk = 0;
-      for (let k = Math.max(1, Math.round(c) - r); k <= Math.min(half - 1, Math.round(c) + r); k++) if (mag[k] > pk) pk = mag[k];
-      s += W[h - 1] * Math.sqrt(pk);
-    }
-    raw[m - SAL_LO] = s;
-    const pc = m % 12;
-    if (s > out[pc]) out[pc] = s;
+const TOL = 2 ** (35 / 1200) - 1;
+function score(spec, sr, N, f0) {
+  const half = spec.length;
+  let s = 0, fund = 0;
+  for (let h = 1; h <= 8; h++) {
+    const c = (f0 * h * N) / sr;
+    if (c >= half - 1) break;
+    const r = Math.max(1, Math.round(c * TOL));
+    let pk = 0;
+    for (let k = Math.max(1, Math.round(c) - r); k <= Math.min(half - 1, Math.round(c) + r); k++) if (spec[k] > pk) pk = spec[k];
+    if (h === 1) fund = pk;
+    s += W[h - 1] * pk;
   }
-  const mx = Math.max(...out) || 1;
-  return { pcs: out.map(v => v / mx), raw, max: mx };
+  return { s, fund };
+}
+function salience(mag, sr, N, ref) {
+  const spec = Float32Array.from(mag, v => Math.sqrt(v));
+  const raw = new Float32Array(SAL_HI - SAL_LO + 1);
+  let first = 0;
+  for (let voice = 0; voice < 5; voice++) {
+    let best = -1, bs = 0;
+    for (let m = SAL_LO; m <= SAL_HI; m++) {
+      if (raw[m - SAL_LO]) continue;
+      const f0 = ref * 2 ** ((m - 69) / 12);
+      const { s, fund } = score(spec, sr, N, f0);
+      // Exige que la fundamental suene: evita "notas fantasma" hechas solo de armónicos de otra.
+      if (fund < s * 0.12) continue;
+      if (s > bs) { bs = s; best = m; }
+    }
+    if (best < 0 || (first && bs < first * 0.3)) break;
+    if (!first) first = bs;
+    raw[best - SAL_LO] = bs;
+    // Resta lo que explica esta nota: a cada armónico le quita solo lo que se espera de ella
+    // (según su fundamental), así otra nota que comparte ese armónico, como su octava, no desaparece.
+    const f0 = ref * 2 ** ((best - 69) / 12);
+    const c1 = (f0 * N) / sr, r1 = Math.max(1, Math.round(c1 * TOL));
+    let a1 = 0;
+    for (let k = Math.max(1, Math.round(c1) - r1); k <= Math.min(spec.length - 1, Math.round(c1) + r1); k++) if (spec[k] > a1) a1 = spec[k];
+    for (let h = 1; h <= 10; h++) {
+      const c = (f0 * h * N) / sr;
+      if (c >= spec.length - 1) break;
+      const exp = h === 1 ? Infinity : a1 * 0.8 ** (h - 1) * 1.15;
+      const r = Math.max(1, Math.round(c * TOL)) + 1;
+      for (let k = Math.max(1, Math.round(c) - r); k <= Math.min(spec.length - 1, Math.round(c) + r); k++) spec[k] = Math.max(0, spec[k] - exp);
+    }
+  }
+  const pcs = new Array(12).fill(0);
+  for (let m = SAL_LO; m <= SAL_HI; m++) { const v = raw[m - SAL_LO]; if (v > pcs[m % 12]) pcs[m % 12] = v; }
+  const mx = first || 1;
+  return { pcs: pcs.map(v => v / mx), raw, max: mx };
 }
 
 // Busca cerca de t el instante donde más domina la nota pc.

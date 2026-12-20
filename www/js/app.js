@@ -294,7 +294,7 @@ function occurrences(buf, from, to, pc, mark) {
   }
   // La misma nota una octava arriba o abajo también cuenta, pero solo si es claramente la que más suena.
   const alt = f => Math.max(f.raw[mm + 12 - LO] || 0, f.raw[mm - 12 - LO] || 0);
-  const val = f => { const a = alt(f); return a / f.max >= 0.95 ? Math.max(f.raw[mm - LO], a) : f.raw[mm - LO]; };
+  const val = f => { const a = alt(f); return a / f.max >= 0.6 ? Math.max(f.raw[mm - LO], a) : f.raw[mm - LO]; };
   // Nivel de fondo de esa nota en el fragmento (lo que suena "siempre"): solo cuenta lo que sobresale de ahí.
   const vals = frames.map(f => (f.loud ? val(f) : 0)).sort((x, y) => x - y);
   const base = vals[Math.floor(vals.length * 0.35)] || 0;
