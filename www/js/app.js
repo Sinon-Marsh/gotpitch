@@ -252,12 +252,24 @@ function occurrences(buf, from, to, pc) {
   const vs = frames.map(f => f.v).sort((x, y) => x - y);
   const base = Math.min(0.2, vs[Math.floor(vs.length / 2)] || 0);
   const need = Math.max(0.14, base + 0.06);
+  const keep = need * 0.6;                                   // umbral más bajo para seguir dentro de una aparición
+  const isStart = f => f.loud && f.v >= need && (f.rank === 0 || (f.rank === 1 && f.v >= 0.85 * f.top));
+  const isKeep = f => f.loud && f.v >= keep && f.rank <= 1 && f.v >= 0.6 * f.top;
   let cur = null;
   for (const f of frames) {
-    const hit = f.loud && f.v >= need && (f.rank === 0 || (f.rank === 1 && f.v >= 0.85 * f.top));
-    if (hit) { if (cur && f.t - cur[1] <= 0.09) cur[1] = f.t; else { cur = [f.t, f.t]; out.push(cur); } }
+    if (cur ? isKeep(f) || isStart(f) : isStart(f)) { if (cur) cur[1] = f.t; else { cur = [f.t, f.t]; out.push(cur); } }
+    else cur = null;
   }
-  const res = out.filter(([a, b]) => b - a >= 0.07).map(([a, b]) => [a - H / 2, b + H / 2]);
+  // Une apariciones separadas por un hueco corto si en ese hueco no se impone otra nota.
+  for (let i = out.length - 2; i >= 0; i--) {
+    const [a0, a1] = out[i], [b0, b1] = out[i + 1];
+    if (b0 - a1 > 0.6) continue;
+    const gap = frames.filter(f => f.t > a1 && f.t < b0);
+    let other = 0, run = 0;
+    for (const f of gap) { run = f.loud && f.rank > 0 && f.v < 0.5 * f.top && f.top >= need * 1.4 ? run + 1 : 0; other = Math.max(other, run); }
+    if (other < 3) { out[i] = [a0, b1]; out.splice(i + 1, 1); }
+  }
+  const res = out.filter(([a, b]) => b - a >= 0.08).map(([a, b]) => [a - H / 2, b + H / 2]);
   occCache.set(key, res);
   return res;
 }
@@ -270,43 +282,44 @@ function makeScrollWave(buf, start, dur, mark, label, pc) {
   const occ = occurrences(buf, start, start + dur, pc);
   const inOcc = bt => occ.some(([a, b]) => bt >= a && bt <= b);
   const waveCol = cssColor('--wave'), ink = cssColor('--ink');
-  const markCol = '#416894', markInk = '#FFFFFF';           // tu marca, en azul
+  const markCol = ink;                                      // tu marca: línea punteada del color del texto
   return t => {
     const [w, h, dpr] = sizeCanvas(cv);
     if (!w) return;
     const g = cv.getContext('2d');
     g.clearRect(0, 0, w, h);
     const cx = w / 2, pxPerSec = w / WIN, bw = Math.max(2 * dpr, STEP * pxPerSec - 1.5 * dpr), mid = h / 2 + 8 * dpr;
-    const markOn = bt => mark != null && Math.abs(bt - mark) <= 0.09;
     for (let i = 0; i < n; i++) {
       const bt = from + (i + 0.5) * STEP, x = cx + (bt - t) * pxPerSec;
       if (x < -bw || x > w + bw) continue;
       const inFrag = bt >= start && bt <= start + dur;
-      const isMark = markOn(bt), isOcc = isMark || inOcc(bt);
+      const isOcc = inOcc(bt);
       // Las barras de la nota crecen un poco justo cuando pasan por la aguja.
       const lift = isOcc ? 1 + 0.22 * Math.max(0, 1 - Math.abs(x - cx) / (0.12 * pxPerSec)) : 1;
       const a = Math.max(2 * dpr, (pk[i] / mx) * (h - 26 * dpr) * 0.5 * lift);
       g.globalAlpha = inFrag ? 1 : 0.35;
-      g.fillStyle = isMark ? markCol : isOcc ? '#6FF7D8' : bt <= t ? '#9E44CF' : waveCol;
+      g.fillStyle = isOcc ? '#6FF7D8' : bt <= t ? '#9E44CF' : waveCol;
       g.beginPath(); g.roundRect(x - bw / 2, mid - a, bw, a * 2, bw / 2); g.fill();
     }
-    // Etiqueta sobre el momento que marcaste con la aguja en Ajustes.
+    // Tu marca de Ajustes: una línea punteada en el instante exacto de la nota.
+    let flash = 0;
     if (mark != null) {
       const mxp = cx + (mark - t) * pxPerSec;
-      if (mxp > -40 * dpr && mxp < w + 40 * dpr) {
+      flash = Math.max(0, 1 - Math.abs(mark - t) / 0.25);   // la aguja se pinta de menta al cruzarla
+      if (mxp > -20 * dpr && mxp < w + 20 * dpr) {
         g.globalAlpha = 1;
+        g.strokeStyle = markCol; g.lineWidth = 2 * dpr;
+        g.setLineDash([4 * dpr, 4 * dpr]);
+        g.beginPath(); g.moveTo(mxp, 20 * dpr); g.lineTo(mxp, h); g.stroke();
+        g.setLineDash([]);
         g.font = `700 ${11 * dpr}px Sora, sans-serif`;
-        const tw = g.measureText(label).width + 14 * dpr;
-        g.fillStyle = markCol;
-        g.beginPath(); g.roundRect(mxp - tw / 2, 0, tw, 17 * dpr, 8.5 * dpr); g.fill();
-        g.beginPath(); g.moveTo(mxp - 4 * dpr, 16 * dpr); g.lineTo(mxp + 4 * dpr, 16 * dpr); g.lineTo(mxp, 21 * dpr); g.fill();
-        g.fillStyle = markInk; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(label, mxp, 9 * dpr);
+        g.fillStyle = markCol; g.textAlign = 'center'; g.textBaseline = 'top';
+        g.fillText(label, mxp, 2 * dpr);
       }
     }
     g.globalAlpha = 1;
     // Aguja fija al centro.
-    g.fillStyle = ink;
+    g.fillStyle = flash > 0.15 ? '#6FF7D8' : ink;
     g.fillRect(cx - 1 * dpr, 24 * dpr, 2 * dpr, h - 24 * dpr);
     g.beginPath(); g.arc(cx, 26 * dpr, 4 * dpr, 0, Math.PI * 2); g.fill();
   };
