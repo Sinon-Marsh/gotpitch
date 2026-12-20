@@ -261,89 +261,14 @@ function heardTime() {
 }
 // Onda que corre de derecha a izquierda bajo una aguja fija al centro.
 // Devuelve una función que dibuja el instante t (segundos del audio).
-// Momentos del audio donde suena la nota pc, como lista de [inicio, fin] en segundos.
-// Mide cada nota en su octava, con su fundamental y sus armónicos. Si marcaste la nota con la
-// aguja, ese instante sirve de muestra: se buscan los momentos en que esa misma nota, en esa
-// misma octava, suena con una fuerza parecida y destaca sobre el resto.
-const occCache = new Map();
-function occurrences(buf, from, to, pc, mark) {
-  const key = `${pc}|${from.toFixed(2)}|${to.toFixed(2)}|${buf.length}|${S().ref}|${mark}`;
-  if (occCache.has(key)) return occCache.get(key);
-  const H = 0.03, frames = [], LO = analysis.SAL_LO;
-  for (let t = from; t <= to + 1e-9; t += H) {
-    const a = analysis.chromaAt(buf, t, S().ref);
-    frames.push({ t, raw: a.raw, max: a.rawMax, loud: a.rms > 0.005 });
-  }
-  const octs = [];
-  for (let m = LO; m <= analysis.SAL_HI; m++) if (m % 12 === pc) octs.push(m);
-  // Octava de referencia y fuerza de la muestra.
-  let mm, sRef, rRef;
-  if (mark != null) {
-    let best = null;
-    for (const d of [-0.06, -0.03, 0, 0.03, 0.06]) {
-      const a = analysis.chromaAt(buf, mark + d, S().ref);
-      for (const m of octs) { const v = a.raw[m - LO]; if (!best || v > best.v) best = { v, m, r: v / a.rawMax }; }
-    }
-    mm = best.m; sRef = best.v; rRef = best.r;
-  } else {
-    // Sin marca: la octava en la que la nota más destaca dentro del fragmento.
-    const score = octs.map(m => { const vs = frames.map(f => f.raw[m - LO] / f.max).sort((x, y) => y - x); return vs[Math.floor(vs.length * 0.1)] || 0; });
-    mm = octs[score.indexOf(Math.max(...score))];
-    const abs = frames.map(f => f.raw[mm - LO]).sort((x, y) => y - x);
-    sRef = abs[Math.floor(abs.length * 0.1)] || 1; rRef = 1;
-  }
-  // ¿La nota domina en su registro? Se compara con las notas detectadas a menos de una cuarta
-  // (melodía contra melodía), no con el bajo ni con notas de otros registros.
-  const rel = (f, m) => {
-    const i = m - LO;
-    if (i < 0 || i >= f.raw.length || !f.raw[i]) return 0;
-    let mx = 0;
-    for (let j = Math.max(0, i - 5); j <= Math.min(f.raw.length - 1, i + 5); j++) if (f.raw[j] > mx) mx = f.raw[j];
-    return f.raw[i] / mx;
-  };
-  // Fuerza de la nota en su octava; la octava de arriba o de abajo cuenta si ahí también domina.
-  const pick = f => {
-    let v = 0, r = 0;
-    for (const m of [mm, mm - 12, mm + 12]) {
-      const rr = rel(f, m), vv = f.raw[m - LO] || 0;
-      if (rr >= 0.85 && vv > v) { v = vv; r = rr; }
-      else if (m === mm && !v) { v = vv; r = rr; }
-    }
-    return { v, r };
-  };
-  const vals = frames.map(f => (f.loud ? pick(f).v : 0)).sort((x, y) => x - y);
-  const base = vals[Math.floor(vals.length * 0.35)] || 0;
-  const span = Math.max(0, sRef - base);
-  const startAt = base + 0.45 * span, keepAt = base + 0.3 * span;
-  const out = [];
-  let cur = null;
-  for (const f of frames) {
-    const { v, r } = pick(f);
-    const on = f.loud && span > 0 && (cur ? v >= keepAt && r >= 0.7 : v >= startAt && r >= 0.9);
-    if (on) { if (cur) cur[1] = f.t; else { cur = [f.t, f.t]; out.push(cur); } }
-    else cur = null;
-  }
-  // Une apariciones separadas por un hueco corto si en ese hueco la nota no se apaga ni se impone otra.
-  for (let i = out.length - 2; i >= 0; i--) {
-    const [a0, a1] = out[i], [b0, b1] = out[i + 1];
-    if (b0 - a1 > 0.5) continue;
-    let run = 0, worst = 0;
-    for (const f of frames) if (f.t > a1 && f.t < b0) { const p = pick(f); run = !f.loud || p.v < keepAt || p.r < 0.6 ? run + 1 : 0; worst = Math.max(worst, run); }
-    if (worst < 3) { out[i] = [a0, b1]; out.splice(i + 1, 1); }
-  }
-  const res = out.filter(([a, b]) => b - a >= 0.06).map(([a, b]) => [a - H / 2, b + H / 2]);
-  occCache.set(key, res);
-  return res;
-}
-
 const MARK_RED = '#FF3B30';
 function makeScrollWave(buf, start, dur, mark, label, pc) {
   const cv = $('hitWave'), WIN = 2.4, STEP = 0.025;         // 2.4 s visibles, una barra cada 25 ms
   const from = Math.max(0, start - WIN / 2), to = Math.min(buf.duration, start + dur + WIN / 2);
   const n = Math.max(1, Math.round((to - from) / STEP));
   const pk = analysis.peaks(buf, from, to, n), mx = Math.max(...pk) || 1;
-  const occ = occurrences(buf, start, start + dur, pc, mark);
-  const inOcc = bt => occ.some(([a, b]) => bt >= a && bt <= b);
+  // Solo se resalta el momento que marcaste con la aguja en Ajustes.
+  const inOcc = bt => mark != null && Math.abs(bt - mark) <= 0.15;
   const waveCol = cssColor('--wave'), ink = cssColor('--ink');
   return t => {
     const [w, h, dpr] = sizeCanvas(cv);
