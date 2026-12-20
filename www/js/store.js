@@ -13,7 +13,7 @@ const ANCHORS = [2, 4, 5, 7, 9, 10]; // Re, Mi, Fa, Sol, La, Si♭
 function fresh() {
   return {
     v: 1,
-    settings: { names: 'sol', ref: 440, timbre: 'piano', oMin: 3, oMax: 5, noise: false, showAll: false, autoNext: true },
+    settings: { names: 'sol', ref: 440, timbre: 'piano', oMin: 3, oMax: 5, eraser: 'tones', jump: true, block: false, showAll: false, autoNext: true },
     notes: Array.from({ length: 12 }, (_, pc) => ({
       status: ANCHORS.includes(pc) ? 'ancla' : 'pendiente',
       n: 0, ok: 0, hist: [], time: 0,
@@ -38,7 +38,10 @@ export function load() {
 }
 
 function merge(base, j) {
-  Object.assign(base.settings, j.settings || {});
+  const js = j.settings || {};
+  if (js.noise === true && !js.eraser) js.eraser = 'noise';   // ajuste de la versión anterior
+  delete js.noise;
+  Object.assign(base.settings, js);
   if (Array.isArray(j.notes)) j.notes.forEach((n, i) => base.notes[i] && Object.assign(base.notes[i], n));
   for (const k of ['learning', 'conf', 'days', 'log', 'best']) if (k in j) base[k] = j[k];
   return base;

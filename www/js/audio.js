@@ -79,11 +79,33 @@ function noise(t) {
   return 1.5;
 }
 
+// "Borrador" de memoria: una ráfaga de tonos cortos al azar, en registros muy distintos,
+// con timbres variados y desafinados al azar, para que no quede una referencia útil.
+function tones(t) {
+  const types = ['sine', 'triangle', 'square', 'sawtooth'];
+  const n = 9, step = 0.085;
+  for (let i = 0; i < n; i++) {
+    const m = 36 + Math.random() * 60;            // de Do2 a Do7, sin redondear a semitonos
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    const s = t + i * step;
+    o.type = types[Math.floor(Math.random() * 4)];
+    o.frequency.value = 440 * 2 ** ((m - 69) / 12);
+    g.gain.setValueAtTime(0, s);
+    g.gain.linearRampToValueAtTime(o.type === 'sine' ? 0.22 : 0.08, s + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0005, s + 0.16);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(s); o.stop(s + 0.18);
+  }
+  return n * step + 0.9;                         // ráfaga + silencio antes de la nota
+}
+
 // Toca una o varias notas. Devuelve los ms que faltan para que empiecen a sonar.
-export function play(midis, { ref = 440, timbre = 'piano', cents = 0, withNoise = false, delay = 0 } = {}) {
+// eraser: 'off' | 'noise' | 'tones'
+export function play(midis, { ref = 440, timbre = 'piano', cents = 0, eraser = 'off', delay = 0 } = {}) {
   audio();
   let t = ctx.currentTime + 0.05 + delay;
-  if (withNoise) t += noise(t);
+  if (eraser === 'noise') t += noise(t);
+  else if (eraser === 'tones') t += tones(t);
   const vol = midis.length > 1 ? 1.6 / midis.length : 1;
   midis.forEach(m => voice(freqOf(m, ref, cents), t, timbre, vol));
   return (t - ctx.currentTime) * 1000;

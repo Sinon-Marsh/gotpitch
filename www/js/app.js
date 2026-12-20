@@ -102,21 +102,70 @@ function drawKb(reveal) {
 function newRound() {
   const pc = store.pickTarget(last);
   if (pc == null) { toast('Marca al menos una nota como ancla o aprendiendo en Ajustes'); return; }
-  const [lo, hi] = octRange();
-  cur = { pc, midi: midiIn(pc, rnd(lo, hi)), timbre: timbre() };
-  last = pc; answered = false; picked = null;
+  cur = { pc, midi: pickMidi(pc), timbre: timbre() };
+  last = pc; lastMidi = cur.midi; answered = false; picked = null;
+  if (S().block && blockRes.length >= BLOCK) blockRes = [];
   $('replay').disabled = false;
   $('next').textContent = 'Siguiente';
-  $('msg').textContent = '¿Qué nota es?';
-  $('sub').textContent = S().noise ? 'Primero suena ruido, luego la nota' : 'Toca la tecla';
+  $('msg').textContent = S().block ? `¿Qué nota es? (${blockRes.length + 1} de ${BLOCK})` : '¿Qué nota es?';
+  $('sub').textContent = { tones: 'Primero una ráfaga de tonos, luego la nota', noise: 'Primero suena ruido, luego la nota' }[S().eraser] || 'Toca la tecla';
   drawKb();
-  const wait = play([cur.midi], { ref: S().ref, timbre: cur.timbre, withNoise: S().noise });
+  const wait = play([cur.midi], { ref: S().ref, timbre: cur.timbre, eraser: S().eraser });
   t0 = performance.now() + wait;
+}
+
+// Octava para la nota. Con saltos grandes, queda al menos a 7 semitonos de la anterior.
+let lastMidi = null;
+function pickMidi(pc) {
+  const [lo, hi] = octRange();
+  const all = [];
+  for (let o = lo; o <= hi; o++) all.push(midiIn(pc, o));
+  let opts = all;
+  if (S().jump && lastMidi != null) {
+    const far = all.filter(m => Math.abs(m - lastMidi) >= 7);
+    if (far.length) opts = far;
+    else opts = [all.reduce((a, b) => (Math.abs(b - lastMidi) > Math.abs(a - lastMidi) ? b : a))];
+  }
+  return opts[rnd(0, opts.length - 1)];
+}
+
+/* Resultados por ronda */
+const BLOCK = 10;
+let blockRes = [], blockDone = [];
+
+function answerBlock(pc, ms) {
+  const ok = pc === cur.pc;
+  const done = store.recordAnswer(cur.pc, pc, ms);
+  if (done) { store.promote(cur.pc); blockDone.push(cur.pc); }
+  blockRes.push({ midi: cur.midi, pc, ok });
+  $('msg').textContent = `Respuesta guardada (${blockRes.length} de ${BLOCK})`;
+  $('sub').textContent = '';
+  if (blockRes.length < BLOCK) {
+    setTimeout(() => { if (answered && location.hash !== '#sing') newRound(); }, 450);
+    return;
+  }
+  // Fin de la ronda: ahora sí, los resultados.
+  const hits = blockRes.filter(r => r.ok).length;
+  const run = blockRes.reduce((a, r) => (r.ok ? a + 1 : 0), 0);
+  streak = run;
+  if (streak > store.state.best) { store.state.best = streak; store.save(); }
+  $('msg').textContent = `Ronda: ${hits} de ${BLOCK}`;
+  $('sub').innerHTML = `<span class="sum">${blockRes.map(r => r.ok
+    ? `<span class="y">${esc(fn(r.midi))}</span>`
+    : `<span class="n">${esc(fn(r.midi))} <small>marcaste ${esc(nm(r.pc))}</small></span>`).join('')}</span>`;
+  $('next').textContent = 'Nueva ronda';
+  $('replay').disabled = true;
+  cur = null;
+  drawKb();
+  renderLearnHead();
+  if (blockDone.length) toast(`¡Dominaste ${blockDone.map(nm).join(' y ')}! Ahora es nota ancla. Elige la siguiente.`, 5000);
+  blockDone = [];
 }
 
 function answer(pc) {
   answered = true; picked = pc;
   const ms = Math.max(0, performance.now() - t0);
+  if (S().block) return answerBlock(pc, ms);
   const ok = pc === cur.pc;
   const done = store.recordAnswer(cur.pc, pc, ms);
   streak = ok ? streak + 1 : 0;
@@ -273,7 +322,7 @@ function renderStats() {
 }
 
 /* ================= AJUSTES ================= */
-const FIELDS = ['timbre', 'oMin', 'oMax', 'ref', 'names', 'noise', 'showAll', 'autoNext'];
+const FIELDS = ['timbre', 'oMin', 'oMax', 'ref', 'names', 'eraser', 'jump', 'block', 'showAll', 'autoNext'];
 for (let o = 1; o <= 7; o++) { $('oMin').add(new Option('Octava ' + o, o)); $('oMax').add(new Option('Octava ' + o, o)); }
 
 function fillSettings() {
@@ -309,7 +358,7 @@ $('export').addEventListener('click', async () => {
     const blob = new Blob([text], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `oido-absoluto-${store.today()}.json`;
+    a.download = `gotpitch-${store.today()}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     $('dataMsg').textContent = 'Respaldo descargado.';

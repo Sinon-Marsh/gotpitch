@@ -1,5 +1,5 @@
 {
-  "name": "oido-absoluto",
+  "name": "gotpitch",
   "version": "0.1.0",
   "private": true,
   "description": "Entrenador de oído absoluto: aprende una nota a la vez. PWA empaquetada con Capacitor para iOS y Android.",

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Oído Absoluto</title>
-<meta name="claude:search" content="Una app para entrenar el oído absoluto aprendiendo una nota a la vez. Suena una nota y se identifica en un teclado de piano de una octava; una nota nueva se practica mezclada con las notas ancla hasta dominarla. Incluye modo para cantar con detección de tono, progreso por nota e historial, y ajustes de timbre, octavas y La de referencia. Parecida a un entrenador auditivo o ear trainer.">
+<title>GotPitch</title>
+<meta name="claude:search" content="GotPitch, una app para entrenar el oído absoluto aprendiendo una nota a la vez. Suena una nota y se identifica en un teclado de piano de una octava; una nota nueva se practica mezclada con las notas ancla hasta dominarla. Incluye modo para cantar con detección de tono, progreso por nota e historial, y ajustes de timbre, octavas y La de referencia. Parecida a un entrenador auditivo o ear trainer.">
 
 <meta name="description" content="Entrena tu oído absoluto aprendiendo una nota a la vez.">
 <meta name="theme-color" content="#111111">
@@ -97,12 +97,23 @@
         <label class="f">La de referencia (Hz)<input id="ref" type="number" min="400" max="480" step="1" inputmode="numeric"></label>
         <label class="f">Notación<select id="names"><option value="sol">Do Re Mi</option><option value="let">C D E</option></select></label>
       </div>
+
+      <h2>Contra el oído relativo</h2>
+      <p class="dim">Evita que reconozcas la nota por el intervalo con la anterior.</p>
+      <div class="grid">
+        <label class="f">Entre nota y nota<select id="eraser"><option value="tones">Ráfaga de tonos al azar</option><option value="noise">Ruido</option><option value="off">Nada</option></select></label>
+      </div>
       <div class="checks">
-        <label class="chk"><input type="checkbox" id="noise">Ruido antes de cada nota</label>
+        <label class="chk"><input type="checkbox" id="jump">Saltos grandes de registro (al menos una quinta de distancia)</label>
+        <label class="chk"><input type="checkbox" id="block">Resultados solo al final de cada ronda de 10</label>
+      </div>
+      <p class="dim small">La ráfaga y el ruido borran de la memoria la nota anterior. Con resultados por ronda no sabes si acertaste la anterior, así que el intervalo deja de servir como pista.</p>
+
+      <h2>Práctica</h2>
+      <div class="checks">
         <label class="chk"><input type="checkbox" id="showAll">Mostrar las 12 teclas aunque no las practique</label>
         <label class="chk"><input type="checkbox" id="autoNext">Pasar a la siguiente al acertar</label>
       </div>
-      <p class="dim small">El ruido previo borra la memoria de la nota anterior, para que no te apoyes en el intervalo.</p>
 
       <h2>Datos</h2>
       <div class="acts">

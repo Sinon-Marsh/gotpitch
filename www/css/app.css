@@ -72,6 +72,12 @@ main { padding-bottom: calc(var(--tabh) + var(--sb)); min-height: 100%; }
 .btn.file { position: relative; overflow: hidden; }
 .btn.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 
+.sum { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.sum span { padding: 3px 10px; border-radius: 12px; font-size: 14px; color: #fff; }
+.sum .y { background: #1f5a3a; }
+.sum .n { background: #7a2a24; }
+.sum small { opacity: .8; font-size: 12px; }
+
 /* Teclado */
 #quiz { display: flex; flex-direction: column; flex: 1; }
 .kb { position: relative; flex: 1; min-height: 190px; max-height: 340px; margin-top: 18px; user-select: none; -webkit-user-select: none; }

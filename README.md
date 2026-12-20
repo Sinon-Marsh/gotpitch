@@ -1,6 +1,6 @@
-# Oído Absoluto
+# GotPitch
 
-Entrenador de oído absoluto que enseña **una nota a la vez**: practicas tus notas ancla (las que ya reconoces) junto con una sola nota nueva, hasta dominarla.
+GotPitch es un entrenador de oído absoluto que enseña **una nota a la vez**: practicas tus notas ancla (las que ya reconoces) junto con una sola nota nueva, hasta dominarla.
 
 ## Qué hace (v0.1)
 
@@ -39,7 +39,7 @@ El micrófono solo funciona en `localhost` o con HTTPS.
 ## Publicar en GitHub Pages
 
 1. En el repo: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-2. Cada push a `main` publica `www/` en `https://<usuario>.github.io/oido-absoluto/`.
+2. Cada push a `main` publica `www/` en `https://<usuario>.github.io/gotpitch/`.
 3. En el celular, abre esa dirección y usa **Agregar a pantalla de inicio** (Safari en iPhone, Chrome en Android).
 
 Cuando publiques cambios, sube `VERSION` en `www/sw.js` para que los teléfonos tomen los archivos nuevos.
