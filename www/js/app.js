@@ -226,6 +226,53 @@ function answerBlock(pc, ms) {
 }
 
 /* ---- Pantalla de acierto con tu referencia ---- */
+// Onda que corre de derecha a izquierda bajo una aguja fija al centro.
+// Devuelve una función que dibuja el instante t (segundos del audio).
+function makeScrollWave(buf, start, dur, mark, label) {
+  const cv = $('hitWave'), WIN = 2.4, STEP = 0.03;          // 2.4 s visibles, una barra cada 30 ms
+  const from = Math.max(0, start - WIN / 2), to = Math.min(buf.duration, start + dur + WIN / 2);
+  const n = Math.max(1, Math.round((to - from) / STEP));
+  const pk = analysis.peaks(buf, from, to, n), mx = Math.max(...pk) || 1;
+  const waveCol = cssColor('--wave'), ink = cssColor('--ink');
+  return t => {
+    const [w, h, dpr] = sizeCanvas(cv);
+    if (!w) return;
+    const g = cv.getContext('2d');
+    g.clearRect(0, 0, w, h);
+    const cx = w / 2, pxPerSec = w / WIN, bw = Math.max(2 * dpr, STEP * pxPerSec - 2 * dpr), mid = h / 2 + 6 * dpr;
+    // Zona de la nota (la aguja que marcaste en el editor).
+    if (mark != null) {
+      const mxp = cx + (mark - t) * pxPerSec;
+      if (mxp > -60 * dpr && mxp < w + 60 * dpr) {
+        const near = Math.max(0, 1 - Math.abs(mark - t) / 0.35);  // se ilumina al pasar por la aguja
+        g.fillStyle = `rgba(111,247,216,${0.14 + near * 0.22})`;
+        g.beginPath(); g.roundRect(mxp - 0.18 * pxPerSec, 14 * dpr, 0.36 * pxPerSec, h - 14 * dpr, 8 * dpr); g.fill();
+        g.font = `700 ${12 * dpr}px Sora, sans-serif`;
+        const tw = g.measureText(label).width + 14 * dpr;
+        g.fillStyle = '#6FF7D8';
+        g.beginPath(); g.roundRect(mxp - tw / 2, 0, tw, 18 * dpr, 9 * dpr); g.fill();
+        g.fillStyle = '#000'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(label, mxp, 9.5 * dpr);
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const bt = from + (i + 0.5) * STEP, x = cx + (bt - t) * pxPerSec;
+      if (x < -bw || x > w + bw) continue;
+      const a = Math.max(2 * dpr, (pk[i] / mx) * (h - 22 * dpr) * 0.5);
+      const inFrag = bt >= start && bt <= start + dur;
+      const onMark = mark != null && Math.abs(bt - mark) <= 0.18;
+      g.globalAlpha = inFrag ? 1 : 0.35;
+      g.fillStyle = onMark ? '#6FF7D8' : bt <= t ? '#9E44CF' : waveCol;
+      g.beginPath(); g.roundRect(x - bw / 2, mid - a, bw, a * 2, bw / 2); g.fill();
+    }
+    g.globalAlpha = 1;
+    // Aguja fija al centro.
+    g.fillStyle = ink;
+    g.fillRect(cx - 1 * dpr, 14 * dpr, 2 * dpr, h - 14 * dpr);
+    g.beginPath(); g.arc(cx, 16 * dpr, 4 * dpr, 0, Math.PI * 2); g.fill();
+  };
+}
+
 // Chispas que salen del círculo de acierto.
 function burst() {
   const w = $('checkWrap');
@@ -255,7 +302,7 @@ async function showHit(c, ms, done) {
   try { r = await refs.getBuffer(c.pc); } catch (e) { /* audio ilegible */ }
   if (run !== hitRun) return;
   const has = !!r.buf;
-  $('hitBars').hidden = !has;
+  $('hitWave').hidden = !has;
   $('stepFrag').hidden = !has;
   $('hitRef').querySelector('.steps svg').style.display = has ? '' : 'none';
   $('hitLabel').textContent = has ? 'Tu referencia' : 'Sin referencia';
@@ -263,21 +310,19 @@ async function showHit(c, ms, done) {
   let gap = 0.15;
   if (has) {
     const start = Math.max(0, +r.ref.start || 0), dur = Math.min(+r.ref.dur || 6, 20, r.buf.duration - start);
-    const N = 44, pk = analysis.peaks(r.buf, start, start + dur, N), mx = Math.max(...pk) || 1;
-    $('hitBars').innerHTML = Array.from(pk, v => `<i style="height:${Math.max(8, Math.round((v / mx) * 100))}%"></i>`).join('');
-    const bars = [...$('hitBars').children];
+    const mark = r.ref.mark != null ? +r.ref.mark : null;
+    const wave = makeScrollWave(r.buf, start, dur, mark, nm(c.pc));
     const p = refs.playSegment(r.buf, start, dur);
     const tick = () => {
       if (run !== hitRun) return;
       const el = Math.max(0, audio().currentTime - p.t), f = Math.min(1, el / dur);
-      bars.forEach((b, i) => b.classList.toggle('on', i / N < f));
+      wave(start + Math.min(el, dur));
       $('hitTime').textContent = `${fmt0(el)} / ${fmt0(dur)}`;
       if (f < 1) hitAnim = requestAnimationFrame(tick);
     };
     tick();
     gap = dur + 0.35;
   } else {
-    $('hitLabel').textContent = 'Sin referencia';
     $('hitTime').textContent = 'Agrégala en Ajustes';
   }
   play([c.midi], { ref: S().ref, timbre: c.timbre, delay: gap });
