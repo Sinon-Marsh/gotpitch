@@ -29,17 +29,18 @@
 
     <div class="card learnCard" id="learnCard"></div>
 
-    <div class="prompt">
-      <div class="eq" id="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-      <h1 class="q" id="msg">¿Lista tu oreja?</h1>
-      <p class="sub" id="sub">Toca «Empezar» y escucha.</p>
-      <div class="pills">
-        <button class="pill soft" id="replay" hidden><svg viewBox="0 0 24 24" class="i18" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Repetir</button>
-        <button class="pill blue" id="next">Empezar</button>
+    <div class="stage">
+      <div class="prompt">
+        <div class="eq" id="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <h1 class="q" id="msg">¿Lista tu oreja?</h1>
+        <p class="sub" id="sub">Toca «Empezar» y escucha.</p>
       </div>
+      <div class="kb" id="kb"></div>
     </div>
-
-    <div class="kb" id="kb"></div>
+    <div class="pills learnActs">
+      <button class="pill soft" id="replay" hidden><svg viewBox="0 0 24 24" class="i18" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Repetir</button>
+      <button class="pill blue" id="next">Empezar</button>
+    </div>
 
     <!-- Acierto -->
     <div class="hit" id="hit" hidden>

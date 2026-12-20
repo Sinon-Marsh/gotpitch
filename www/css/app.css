@@ -380,3 +380,10 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 
 .toast:not([hidden]) { animation: rise .35s var(--spring); }
 @media (prefers-reduced-motion: reduce) { .spark { display: none; } }
+
+/* Aprender: piano al centro, botones abajo */
+#v-learn .stage { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 26px; min-height: 0; }
+#v-learn .prompt { flex: none; min-height: 0; gap: 6px; }
+.learnActs { flex: none; }
+.learnActs .pill { flex: 1; }
+.learnActs:not(:has(:not([hidden]))) { visibility: hidden; }
