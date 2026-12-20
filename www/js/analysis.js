@@ -95,7 +95,7 @@ function salience(mag, sr, N, ref) {
   const spec = Float32Array.from(mag, v => Math.sqrt(v));
   const raw = new Float32Array(SAL_HI - SAL_LO + 1);
   let first = 0;
-  for (let voice = 0; voice < 5; voice++) {
+  for (let voice = 0; voice < 6; voice++) {
     let best = -1, bs = 0;
     for (let m = SAL_LO; m <= SAL_HI; m++) {
       if (raw[m - SAL_LO]) continue;
@@ -105,7 +105,7 @@ function salience(mag, sr, N, ref) {
       if (fund < s * 0.12) continue;
       if (s > bs) { bs = s; best = m; }
     }
-    if (best < 0 || (first && bs < first * 0.3)) break;
+    if (best < 0 || (first && bs < first * 0.22)) break;
     if (!first) first = bs;
     raw[best - SAL_LO] = bs;
     // Resta lo que explica esta nota: a cada armónico le quita solo lo que se espera de ella
