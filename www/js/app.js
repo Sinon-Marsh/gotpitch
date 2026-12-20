@@ -383,7 +383,7 @@ async function loadTrim() {
   const pc = refSel;
   let r;
   try { r = await refs.getBuffer(pc); }
-  catch (e) { $('refMsg').textContent = 'No se pudo leer ese audio. Prueba con MP3, M4A o WAV.'; return; }
+  catch (e) { $('refMsg').textContent = `No se pudo leer el audio guardado${e.format ? ' (' + e.format + ')' : ''}. Vuelve a elegirlo.`; return; }
   if (pc !== refSel || !r.buf) return;
   const D = r.buf.duration;
   const dur = Math.min(Math.max(1, +r.ref.dur || 6), D);
@@ -565,9 +565,20 @@ $('refLabel').addEventListener('change', () => saveRef({ label: $('refLabel').va
 $('refFile').addEventListener('change', async e => {
   const f = e.target.files[0];
   e.target.value = '';
-  if (!f) return;
-  if (f.size > 40 * 1024 * 1024) { $('refMsg').textContent = 'El archivo es muy grande (máximo 40 MB).'; return; }
-  await saveRef({ blob: f, fileName: f.name, start: 0, dur: 6, mark: null });
+  if (!f || refSel == null) return;
+  if (f.size > 60 * 1024 * 1024) { $('refMsg').textContent = 'El archivo es muy grande (máximo 60 MB).'; return; }
+  const pc = refSel;
+  $('refMsg').textContent = 'Leyendo el audio…';
+  try {
+    await refs.loadFile(pc, f);
+  } catch (err) {
+    if (pc !== refSel) return;
+    const fmtTxt = err.format && err.format !== 'desconocido' ? ` El archivo en realidad es ${err.format}.` : '';
+    $('refMsg').textContent = `No se pudo leer «${f.name}».${fmtTxt} Prueba convertirlo a MP3 o M4A con otra app, o recórtalo a menos de 2 minutos.` + (err.detail ? ` (${err.detail})` : '');
+    return;
+  }
+  if (pc !== refSel) return;
+  renderRefGrid();
   $('refFileName').textContent = f.name;
   $('refMsg').textContent = 'Arrastra el recuadro hasta la parte que quieres y coloca la aguja donde cae la nota.';
   await loadTrim();

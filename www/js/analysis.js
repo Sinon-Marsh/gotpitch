@@ -23,12 +23,13 @@ function fft(re, im) {
   }
 }
 
-const N = 8192;
-const HANN = Float32Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (N - 1)));
+const HANNS = {};
+const hann = N => (HANNS[N] ||= Float32Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (N - 1))));
 
 // Devuelve { chroma: [12] que suman 1, cents: [12] desviación media, rms } alrededor del segundo t.
 export function chromaAt(buf, t, ref = 440) {
   const sr = buf.sampleRate;
+  const N = sr >= 32000 ? 8192 : 4096, HANN = hann(N);   // ventana de ~0.19 s en ambos casos
   const c0 = buf.getChannelData(0), c1 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : null;
   const start = Math.floor(t * sr) - N / 2;
   const re = new Float32Array(N), im = new Float32Array(N);
