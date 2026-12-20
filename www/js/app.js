@@ -179,7 +179,7 @@ async function toggleMic() {
     stopMic = await startMic(onPitch);
   } catch (e) {
     stopMic = null;
-    $('heard').textContent = 'No se pudo abrir el micrófono. Permite el acceso en tu navegador.';
+    $('heard').textContent = 'No se pudo abrir el micrófono. Permite el acceso en tu navegador (en la vista dentro de la app de Claude está bloqueado).';
     return;
   }
   $('singGo').textContent = 'Detener';
@@ -302,6 +302,9 @@ FIELDS.forEach(f => $(f).addEventListener('change', () => {
 
 $('export').addEventListener('click', async () => {
   const text = JSON.stringify(store.state, null, 1);
+  let copied = false;
+  try { await navigator.clipboard.writeText(text); copied = true; } catch (e) { /* sin portapapeles */ }
+  if (copied) { $('dataMsg').textContent = 'Respaldo copiado al portapapeles. Pégalo en una nota para guardarlo.'; return; }
   try {
     const blob = new Blob([text], { type: 'application/json' });
     const a = document.createElement('a');
