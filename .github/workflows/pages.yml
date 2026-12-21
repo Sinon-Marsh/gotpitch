@@ -1,8 +1,7 @@
 name: Publicar en GitHub Pages
 
+# Manual: actívalo cuando quieras publicar la versión web (Settings › Pages › Source: GitHub Actions).
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
