@@ -1,3 +1,9 @@
+/* Tipografía Sora incluida en la app (licencia OFL, ver fonts/OFL-Sora.txt) para que funcione sin conexión. */
+@font-face { font-family: Sora; font-style: normal; font-weight: 400; font-display: swap; src: url(../fonts/sora-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: Sora; font-style: normal; font-weight: 500; font-display: swap; src: url(../fonts/sora-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: Sora; font-style: normal; font-weight: 600; font-display: swap; src: url(../fonts/sora-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: Sora; font-style: normal; font-weight: 700; font-display: swap; src: url(../fonts/sora-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: Sora; font-style: normal; font-weight: 800; font-display: swap; src: url(../fonts/sora-latin-800-normal.woff2) format('woff2'); }
 /* GotPitch: paleta azul #416894, morado #9E44CF, menta #6FF7D8, con negro y blanco. */
 :root {
   color-scheme: light dark;

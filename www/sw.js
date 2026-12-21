@@ -1,10 +1,12 @@
 // Service worker: permite usar la app sin conexión.
 // Cambia VERSION en cada publicación para que los teléfonos descarguen los archivos nuevos.
-const VERSION = 'v18';
+const VERSION = 'v19';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/audio.js', 'js/notes.js', 'js/pitch.js', 'js/store.js', 'js/refs.js', 'js/analysis.js',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+  'icons/icon-192.png',
+  'fonts/sora-latin-400-normal.woff2', 'fonts/sora-latin-500-normal.woff2', 'fonts/sora-latin-600-normal.woff2',
+  'fonts/sora-latin-700-normal.woff2', 'fonts/sora-latin-800-normal.woff2', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', e => {

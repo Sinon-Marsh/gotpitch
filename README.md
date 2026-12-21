@@ -44,6 +44,10 @@ El micrófono solo funciona en `localhost` o con HTTPS.
 
 Cuando publiques cambios, sube `VERSION` en `www/sw.js` para que los teléfonos tomen los archivos nuevos.
 
+## App de Android (APK)
+
+Cada push a `main` compila la app en GitHub Actions (`.github/workflows/android.yml`) y publica `GotPitch.apk` en **Releases**. En el teléfono: abre la release más reciente, descarga `GotPitch.apk` y ábrelo; Android pedirá permitir la instalación desde el navegador la primera vez. La tipografía Sora va incluida, así que la app funciona sin conexión.
+
 ## Empaquetar para App Store y Play Store (Capacitor)
 
 ```bash

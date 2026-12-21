@@ -1,5 +1,8 @@
 {
   "appId": "com.sinonmarsh.gotpitch",
   "appName": "GotPitch",
-  "webDir": "www"
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#000000"
+  }
 }
