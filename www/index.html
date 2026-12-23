@@ -121,7 +121,7 @@
   <!-- ============ AJUSTES ============ -->
   <section class="view" id="v-settings" hidden>
     <h1 class="title big">Ajustes</h1>
-    <div class="chips" role="tablist" id="setTabs">
+    <div class="seg segTabs" role="tablist" id="setTabs">
       <button role="tab" data-t="notas" aria-selected="true">Notas</button>
       <button role="tab" data-t="sonido" aria-selected="false">Sonido</button>
       <button role="tab" data-t="practica" aria-selected="false">Práctica</button>
@@ -179,6 +179,11 @@
         <div class="ttl">Empezar de cero</div>
         <p class="lbl">Borra estadísticas y vuelve a tus notas ancla iniciales.</p>
         <div class="pills left"><button class="pill soft" id="reset">Borrar todo</button></div>
+      </div>
+      <div class="card">
+        <div class="ttl">Tutorial</div>
+        <p class="lbl">Repasa cómo funciona GotPitch y cómo agregar tus canciones de referencia.</p>
+        <div class="pills left"><button class="pill soft" id="tourOpen">Ver tutorial</button></div>
       </div>
       <p class="lbl" id="dataMsg"></p>
     </div>
@@ -238,7 +243,25 @@
   <a href="#settings" id="t-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><span>Ajustes</span></a>
 </nav>
 
-<div class="toast" id="toast" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<!-- ============ TUTORIAL ============ -->
+<div class="tour" id="tour" role="dialog" aria-modal="true" aria-labelledby="tourTtl" hidden>
+  <div class="tourTop">
+    <span class="tourCount" id="tourCount">1 de 7</span>
+    <button class="chip btnChip" id="tourSkip">Saltar</button>
+  </div>
+  <div class="tourBody" id="tourBody">
+    <div class="tourArt" id="tourArt" aria-hidden="true"></div>
+    <h2 class="tourTtl" id="tourTtl"></h2>
+    <div class="tourTxt" id="tourTxt"></div>
+  </div>
+  <div class="tourDots" id="tourDots" aria-hidden="true"></div>
+  <div class="pills">
+    <button class="pill soft" id="tourBack">Atrás</button>
+    <button class="pill blue grow" id="tourNext">Siguiente</button>
+  </div>
+</div>
 <i id="probe" hidden></i>
 
 <script type="module" src="js/app.js"></script>

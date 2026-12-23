@@ -542,6 +542,72 @@ $('singGuide').addEventListener('click', () => {
   endMic();
 });
 
+/* ================= TUTORIAL ================= */
+const KEY_SVG = (hl) => `<svg viewBox="0 0 280 150" class="tkb">${[0, 1, 2, 3, 4, 5, 6].map(i => `<rect x="${8 + i * 38}" y="8" width="34" height="134" rx="8" class="${i === hl ? 'on' : 'w'}"/>`).join('')}${[0, 1, 3, 4, 5].map(i => `<rect x="${32 + i * 38}" y="8" width="24" height="80" rx="6" class="b"/>`).join('')}</svg>`;
+const TOUR = [
+  { t: 'Entrena tu oído absoluto', art: `<img src="icons/icon.svg" alt="" width="132" height="132" class="tIcon">`,
+    p: '<p>GotPitch te enseña a reconocer cada nota de oído, sin comparar con otra. Aprendes <b>una nota a la vez</b>, partiendo de las que ya conoces.</p>' },
+  { t: 'Escucha y toca la tecla', art: `<div class="tEq"><i></i><i></i><i></i><i></i></div>${KEY_SVG(4)}`,
+    p: '<p>Suena una nota. Toca en el piano la que crees que es. Si fallas, te dice cuál era y la vuelve a tocar.</p><p>Antes de cada nota suenan unos tonos al azar para borrar la anterior, así no puedes adivinar por intervalos.</p>' },
+  { t: 'Tus notas', art: `<div class="tTiles"><div class="ancla"><b>Re</b><span>Ancla</span></div><div class="aprendiendo"><b>Mi♭</b><span>Aprendiendo</span></div><div class="pendiente"><b>Fa♯</b><span>Pendiente</span></div></div>`,
+    p: '<p><b>Ancla</b>: las que ya reconoces. <b>Aprendiendo</b>: la nota nueva que estás practicando. <b>Pendiente</b>: las que vienen después.</p><p>Márcalas en <b>Ajustes › Notas</b>: toca una nota para cambiar su estado.</p>' },
+  { t: 'Avanza a tu ritmo', art: `<div class="tCard"><div class="tRing"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25" class="bg"/><circle cx="30" cy="30" r="25" class="fg" transform="rotate(-90 30 30)"/></svg><b>Mi♭</b></div><div><b>Aprendiendo Mi♭</b><span>15 de 18 aciertos en las últimas 20</span></div></div>`,
+    p: `<p>Cuando aciertas <b>${store.NEEDED} de las últimas ${store.WINDOW}</b>, la nota pasa a ser ancla y empiezas con la siguiente.</p><p>Arriba ves tus <b>aciertos seguidos</b> y tu <b>racha de días</b>: cumple tu meta diaria para no perderla.</p>` },
+  { t: 'Canciones de referencia', art: `<div class="tWave">${Array.from({ length: 34 }, (_, i) => `<i style="height:${18 + Math.round(Math.abs(Math.sin(i * 1.7) * 52 + Math.sin(i * .6) * 20))}px" class="${i > 11 && i < 23 ? 'in' : ''}"></i>`).join('')}<u></u></div>`,
+    p: '<p>Una canción donde la nota se escuche clara, como una nota larga o la primera de un coro. Tras cada acierto suena tu fragmento y luego la nota, para que se te quede grabada.</p>' },
+  { t: 'Cómo agregar una', art: `<ol class="tSteps"><li><span><b>Ajustes › Referencias</b> y toca la nota.</span></li><li><span><b>Elegir</b> un audio de tu teléfono.</span></li><li><span><b>Desliza el recuadro</b> sobre el fragmento.</span></li><li><span><b>Toca donde cae la nota</b> para poner la aguja.</span></li></ol>`,
+    p: '<p>GotPitch revisa si la nota de la aguja coincide. Si no, <b>Buscar cerca</b> la encuentra por ti. Los audios se quedan solo en tu teléfono.</p>' },
+  { t: 'Canta y mide tu avance', art: `<div class="tSing"><div class="tRing2"><b>La</b></div><div class="tChips"><span class="chip"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10.6 2.5c.4 2.6-1 3.9-2.3 5.3C7 9.2 6 10.6 6 12.6A4 4 0 0 0 10 16.5a4 4 0 0 0 4-3.9c0-1.6-.7-2.6-1.4-3.5-.2 1-.8 1.7-1.6 2 .7-2.9.2-6.4-.4-8.6z"/></svg>6</span><span class="chip">3 días</span></div></div>`,
+    p: '<p>En <b>Cantar</b> entonas una nota sin escucharla antes y la app te dice qué tan afinado estás.</p><p>En <b>Progreso</b> ves tu precisión por nota, tus días y con qué notas te confundes.</p>' },
+];
+let tourI = 0;
+function openTour() {
+  tourI = 0; $('tour').hidden = false; renderTour(0);
+}
+function closeTour() {
+  $('tour').hidden = true;
+  if (!store.state.tour) { store.state.tour = true; store.save(); }
+}
+function renderTour(dir) {
+  const s = TOUR[tourI], last = tourI === TOUR.length - 1;
+  $('tourArt').innerHTML = s.art;
+  $('tourTtl').textContent = s.t;
+  $('tourTxt').innerHTML = s.p;
+  $('tourCount').textContent = `${tourI + 1} de ${TOUR.length}`;
+  $('tourDots').innerHTML = TOUR.map((_, i) => `<i class="${i === tourI ? 'on' : ''}"></i>`).join('');
+  $('tourBack').style.visibility = tourI ? 'visible' : 'hidden';
+  $('tourNext').textContent = last ? 'Empezar' : 'Siguiente';
+  $('tourSkip').style.visibility = last ? 'hidden' : 'visible';
+  const b = $('tourBody');
+  b.classList.remove('fwd', 'back'); void b.offsetWidth;
+  if (dir) b.classList.add(dir > 0 ? 'fwd' : 'back');
+}
+function tourGo(d) {
+  const n = tourI + d;
+  if (n >= TOUR.length) return closeTour();
+  if (n < 0) return;
+  tourI = n; renderTour(d);
+}
+$('tourNext').addEventListener('click', () => tourGo(1));
+$('tourBack').addEventListener('click', () => tourGo(-1));
+$('tourSkip').addEventListener('click', closeTour);
+$('tourOpen').addEventListener('click', openTour);
+{
+  let x0 = null;
+  $('tour').addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+  $('tour').addEventListener('touchend', e => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 50) tourGo(dx < 0 ? 1 : -1);
+  });
+  addEventListener('keydown', e => {
+    if ($('tour').hidden) return;
+    if (e.key === 'Escape') closeTour();
+    else if (e.key === 'ArrowRight') tourGo(1);
+    else if (e.key === 'ArrowLeft') tourGo(-1);
+  });
+}
+
 /* ================= PROGRESO ================= */
 let statTab = 'notes';
 function renderStats() {
@@ -713,7 +779,7 @@ async function renderRefGrid() {
   const by = Object.fromEntries(list.map(r => [r.pc, r]));
   $('refGrid').innerHTML = [...Array(12).keys()].map(pc => {
     const r = by[pc], has = r && r.blob;
-    return `<button data-pc="${pc}" class="${has ? 'has' : ''}"><b>${esc(nm(pc))}</b><span>${esc(r && r.label ? r.label : has ? 'con audio' : 'sin referencia')}</span></button>`;
+    return `<button data-pc="${pc}" class="${has ? 'has' : ''}"><b>${esc(nm(pc))}</b><span>${esc(r && r.label ? r.label : has ? 'con audio' : 'Agregar')}</span></button>`;
   }).join('');
 }
 $('refGrid').addEventListener('click', e => { const b = e.target.closest('button'); if (b) openRef(+b.dataset.pc); });
@@ -973,6 +1039,7 @@ addEventListener('hashchange', go);
 // Atrás del sistema (Android): cierra el editor, luego vuelve a Aprender, y desde ahí sale de la app.
 if (Cap && Cap.App) {
   Cap.App.addListener('backButton', () => {
+    if (!$('tour').hidden) return closeTour();
     if (!$('refEd').hidden) return closeRef();
     if (route.v !== 'learn') { location.hash = '#learn'; return; }
     Cap.App.exitApp();
@@ -981,6 +1048,8 @@ if (Cap && Cap.App) {
 
 store.load();
 streak = store.state.combo || 0;
+// Primera vez en este dispositivo: el tutorial.
+if (!store.state.tour && !store.state.notes.some(n => n.n > 0)) setTimeout(() => openTour(), 250);
 applyAppearance();
 go();
 
