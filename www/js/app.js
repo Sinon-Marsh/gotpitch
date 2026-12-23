@@ -302,8 +302,11 @@ function answer(pc) {
   setMsg(`Era ${nm(c.pc)}`);
   $('sub').textContent = `Marcaste ${nm(pc)} · escucha ${nm(c.pc)} otra vez`;
   setPills({ replay: true, next: 'Siguiente' });
-  const at = sound([c.midi], { ref: S().ref, timbre: c.timbre, delay: 0.9 });
-  setTimeout(() => { if (cur === c && answered) { plate.form(c.pc, MINT, 1, 1000); plateCap(`era ${nm(c.pc)}`, `figura de ${nm(c.pc)}`); } }, at);
+  // La figura correcta termina de formarse justo cuando se oye la nota (latencia de salida incluida).
+  const MORPH = 900, ctx = audio();
+  const lat = ((ctx.outputLatency || 0) + (ctx.baseLatency || 0)) * 1000;
+  const at = sound([c.midi], { ref: S().ref, timbre: c.timbre, delay: 1.75 }) + lat;
+  setTimeout(() => { if (cur === c && answered) { plate.form(c.pc, MINT, 1, MORPH); plateCap(`era ${nm(c.pc)}`, `figura de ${nm(c.pc)}`); } }, Math.max(0, at - MORPH));
 }
 
 function answerBlock(pc, ms) {
