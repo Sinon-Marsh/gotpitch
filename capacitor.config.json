@@ -5,5 +5,10 @@
   "android": {
     "backgroundColor": "#000000",
     "adjustMarginsForEdgeToEdge": "force"
+  },
+  "server": {
+    "url": "https://sinon-marsh.github.io/gotpitch/",
+    "androidScheme": "https",
+    "errorPath": "offline.html"
   }
 }

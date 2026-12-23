@@ -1,7 +1,11 @@
 name: Publicar en GitHub Pages
 
-# Manual: actívalo cuando quieras publicar la versión web (Settings › Pages › Source: GitHub Actions).
+# Cada cambio en main se publica en https://sinon-marsh.github.io/gotpitch/
+# La app instalada carga esa dirección, así que recibe los cambios sin reinstalar.
 on:
+  push:
+    branches: [main]
+    paths: ['www/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -21,6 +25,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Marcar la versión
+        run: sed -i "s/const VERSION = '[^']*'/const VERSION = '${GITHUB_SHA::7}'/" www/sw.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -57,7 +57,7 @@ function haptic(kind) {
 }
 
 /* ================= APRENDER ================= */
-let cur = null, answered = false, t0 = 0, last = null, lastMidi = null, picked = null, streak = 0;
+let cur = null, answered = false, t0 = 0, last = null, lastMidi = null, picked = null, streak = store.state.combo || 0;
 const BLOCK = 10;
 let blockRes = [], blockDone = [];
 
@@ -65,6 +65,7 @@ function renderLearnCard() {
   const st = store.state, L = st.learning;
   const card = $('learnCard');
   renderDayChip();
+  renderCombo(false);
   card.hidden = L == null;
   if (L == null) { card.dataset.l = ''; return; }
   const h = st.notes[L].hist, ok = h.reduce((a, b) => a + b, 0);
@@ -94,6 +95,37 @@ function renderLearnCard() {
 }
 
 function bumpStreak() { replay($('dayChip'), 'bump'); }
+
+/* ---- Aciertos seguidos ---- */
+const segTxt = n => `${n} seguido${n === 1 ? '' : 's'}`;
+function renderCombo(bump) {
+  const c = $('combo');
+  if (streak < 2) {
+    if (!c.hidden && !c.classList.contains('out')) {
+      c.classList.add('out');
+      setTimeout(() => { if (streak < 2) { c.hidden = true; c.classList.remove('out'); } }, 200);
+    }
+    return;
+  }
+  c.classList.remove('out');
+  const wasHidden = c.hidden;
+  c.hidden = false;
+  $('comboN').textContent = streak;
+  c.setAttribute('aria-label', `${segTxt(streak)} aciertos`);
+  c.classList.toggle('hot', streak >= 10);
+  if (bump && !wasHidden) replay(c, 'bump');
+}
+// Actualiza la racha de aciertos seguidos y avisa de récords o cortes.
+function setCombo(next) {
+  const prev = streak, best = store.state.best || 0;
+  streak = next;
+  store.state.combo = streak;
+  if (streak > best) store.state.best = streak;
+  store.save();
+  if (streak > best && best >= 5 && prev <= best) setTimeout(() => toast(`¡Nuevo récord: ${segTxt(streak)}!`), 350);
+  else if (streak === 0 && prev >= 5) toast(`Se cortó tu racha de ${prev} aciertos`);
+  renderCombo(streak > prev);
+}
 
 /* ---- Racha diaria ---- */
 const daysTxt = n => `${n} ${n === 1 ? 'día' : 'días'}`;
@@ -213,8 +245,7 @@ function answer(pc) {
   if (S().block) return answerBlock(pc, ms);
   const ok = pc === cur.pc;
   const done = withGoal(() => store.recordAnswer(cur.pc, pc, ms));
-  streak = ok ? streak + 1 : 0;
-  if (streak > store.state.best) { store.state.best = streak; store.save(); }
+  setCombo(ok ? streak + 1 : 0);
   drawKb(true);
   haptic(ok ? 'ok' : 'bad');
   if (ok) bumpStreak();
@@ -252,8 +283,8 @@ function answerBlock(pc, ms) {
     return;
   }
   const hits = blockRes.filter(r => r.ok).length;
-  streak = blockRes.reduce((a, r) => (r.ok ? a + 1 : 0), 0);
-  if (streak > store.state.best) { store.state.best = streak; store.save(); }
+  // Al cerrar el bloque se revelan los resultados: la racha avanza con ellos.
+  setCombo(blockRes.reduce((a, r) => (r.ok ? a + 1 : 0), streak));
   setMsg(`${hits} de ${BLOCK}`);
   $('sub').innerHTML = `<span class="sum">${blockRes.map(r => (r.ok
     ? `<span class="y">${esc(fn(r.midi))}</span>`
@@ -519,8 +550,9 @@ function renderStats() {
   const anchors = st.notes.filter(n => n.status === 'ancla').length;
   const tp = store.todayProgress();
   $('bigStats').innerHTML = [
-    [daysTxt(tp.streak), `mejor: ${st.bestDays || tp.streak}`],
+    [daysTxt(tp.streak), `seguidos · mejor ${st.bestDays || tp.streak}`],
     [`${Math.min(tp.count, 999)}/${tp.goal}`, tp.done ? 'meta cumplida' : 'meta de hoy'],
+    [`${streak} acierto${streak === 1 ? '' : 's'}`, `seguidos · mejor ${st.best || 0}`],
     [tot ? Math.round((ok / tot) * 100) + '%' : '–', 'precisión'],
   ].map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
 
@@ -948,9 +980,11 @@ if (Cap && Cap.App) {
 }
 
 store.load();
+streak = store.state.combo || 0;
 applyAppearance();
 go();
 
-if (!window.Capacitor && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+// La app instalada carga la versión de GitHub Pages: el service worker la guarda para usarla sin conexión.
+if ('serviceWorker' in navigator && location.protocol === 'https:' && location.hostname !== 'localhost') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

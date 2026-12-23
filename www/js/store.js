@@ -23,7 +23,8 @@ function fresh() {
     conf: {},
     days: {},
     log: [],      // eventos: notas desbloqueadas, etc.
-    best: 0,
+    best: 0,      // mejor racha de aciertos seguidos
+    combo: 0,     // racha de aciertos seguidos actual
     bestDays: 0,
   };
 }
@@ -44,7 +45,7 @@ function merge(base, j) {
   delete js.noise;
   Object.assign(base.settings, js);
   if (Array.isArray(j.notes)) j.notes.forEach((n, i) => base.notes[i] && Object.assign(base.notes[i], n));
-  for (const k of ['learning', 'conf', 'days', 'log', 'best', 'bestDays']) if (k in j) base[k] = j[k];
+  for (const k of ['learning', 'conf', 'days', 'log', 'best', 'combo', 'bestDays']) if (k in j) base[k] = j[k];
   return base;
 }
 

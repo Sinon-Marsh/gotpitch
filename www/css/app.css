@@ -169,7 +169,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 .sq[aria-pressed=true] { background: var(--mint); color: #000; }
 
 /* ---------- Progreso ---------- */
-.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .stats div { padding: 12px; border-radius: 22px; background: var(--surf); }
 .stats b { display: block; font-size: 24px; font-weight: 700; letter-spacing: -.5px; line-height: 1.15; }
 .stats span { font-size: 12px; color: var(--mute); }
@@ -370,7 +370,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 #p-notes:not([hidden]) .tiles > *, #v-stats:not([hidden]) .tiles > * { animation: rise .28s var(--ease) both; animation-delay: calc(var(--i, 0) * 18ms); }
 #p-days:not([hidden]) .cols i { animation: grow .4s var(--ease) both; transform-origin: bottom; animation-delay: calc(var(--i, 0) * 20ms); }
 .stats div { animation: rise .28s var(--ease) both; }
-.stats div:nth-child(2) { animation-delay: .05s; } .stats div:nth-child(3) { animation-delay: .1s; }
+.stats div:nth-child(2) { animation-delay: .04s; } .stats div:nth-child(3) { animation-delay: .08s; } .stats div:nth-child(4) { animation-delay: .12s; }
 
 /* Navegación: la sección activa se expande con suavidad */
 .nav a { transition: background-color .22s var(--ease), padding .22s var(--ease), color .22s; }
@@ -424,3 +424,12 @@ input, .ttlInput { caret-color: var(--mint); }
   .track .nd, .nav a, .nav a span, .learnCard .fg, .dayRing .fg, .ringFg { transition-duration: .01s; }
   .pill:active:not(:disabled), .kb button:active { transform: none; }
 }
+
+/* Aciertos seguidos */
+.bar .brand { margin-right: auto; }
+.combo { gap: 5px; padding: 0 12px 0 9px; font-variant-numeric: tabular-nums; animation: pop .24s var(--ease) both; }
+.combo svg { width: 18px; height: 18px; fill: var(--purple); }
+.combo.hot { background: rgba(158, 68, 207, .2); }
+.combo.hot svg { fill: var(--mint); }
+.combo.out { animation: fadeOut .2s var(--ease-io) both; }
+@keyframes fadeOut { to { opacity: 0; transform: scale(.92); } }

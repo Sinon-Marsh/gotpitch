@@ -1,5 +1,5 @@
 // Service worker: permite usar la app sin conexión.
-// Cambia VERSION en cada publicación para que los teléfonos descarguen los archivos nuevos.
+// GitHub Actions reemplaza VERSION con el commit en cada publicación.
 const VERSION = 'v21';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
@@ -24,7 +24,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' })
       .then(res => {
         if (res.ok && new URL(e.request.url).origin === location.origin) {
           const copy = res.clone();
