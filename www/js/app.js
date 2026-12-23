@@ -1,5 +1,5 @@
 import { noteName, fullName, midiOf, distToPc } from './notes.js';
-import { play, audio, TIMBRES } from './audio.js';
+import { play, audio, TIMBRES, cancelPending } from './audio.js';
 import { startMic } from './pitch.js';
 import * as store from './store.js';
 import * as refs from './refs.js';
@@ -193,6 +193,7 @@ function pickMidi(pc) {
 
 function newRound() {
   hideHit();
+  cancelPending(true);
   const pc = store.pickTarget(last);
   if (pc == null) { toast('Marca al menos una nota como ancla en Ajustes'); return; }
   cur = { pc, midi: pickMidi(pc), timbre: timbre() };
@@ -234,7 +235,7 @@ function answer(pc) {
   setMsg(`Era ${nm(c.pc)}`);
   $('sub').textContent = `Marcaste ${nm(pc)} · escucha ${nm(c.pc)} otra vez`;
   setPills({ replay: true, next: 'Siguiente' });
-  setTimeout(() => sound([c.midi], { ref: S().ref, timbre: c.timbre }), 700);
+  sound([c.midi], { ref: S().ref, timbre: c.timbre, delay: 0.65 });
 }
 
 function answerBlock(pc, ms) {
@@ -341,7 +342,7 @@ function burst() {
   }
 }
 let hitRun = 0, hitAnim = 0;
-function hideHit() { hitRun++; cancelAnimationFrame(hitAnim); refs.stopSegment(); $('hit').hidden = true; }
+function hideHit() { hitRun++; cancelPending(); cancelAnimationFrame(hitAnim); refs.stopSegment(); $('hit').hidden = true; }
 
 async function showHit(c, ms, done) {
   const run = ++hitRun;
@@ -496,7 +497,7 @@ function lock(mf) {
   $('singGuide').disabled = false;
   $('singGoTxt').textContent = 'Otra vez';
   refNote = Math.round(mf - d);
-  setTimeout(() => play([refNote], { ref: S().ref, timbre: 'piano' }), 500);
+  play([refNote], { ref: S().ref, timbre: 'piano', delay: 0.45 });
 }
 let refNote = null;
 
@@ -920,6 +921,7 @@ function go() {
   const v = location.hash.slice(1) in VIEWS ? location.hash.slice(1) : 'learn';
   const dir = ORDER.indexOf(v) - ORDER.indexOf(route.v);
   document.documentElement.style.setProperty('--from', dir > 0 ? '28px' : dir < 0 ? '-28px' : '0px');
+  if (v !== route.v) cancelPending();
   route.v = v;
   if (!$('refEd').hidden) closeRef();
   Object.entries(VIEWS).forEach(([k, id]) => {

@@ -3,6 +3,21 @@ import { freqOf } from './notes.js';
 
 let ctx = null;
 const waves = {};
+// Fuentes programadas: así podemos cancelar notas que aún no empiezan a sonar.
+const pending = new Set();
+function track(src, t) {
+  const e = { src, t };
+  pending.add(e);
+  src.onended = () => pending.delete(e);
+}
+// Silencia todo lo que estaba programado y aún no suena (y corta lo que ya suena si all = true).
+export function cancelPending(all = false) {
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  for (const e of pending) {
+    if (all || e.t > now + 0.01) { try { e.src.stop(); } catch (_) { /* ya terminó */ } pending.delete(e); }
+  }
+}
 
 export function audio() {
   if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -62,6 +77,7 @@ function voice(f, t, timbre, vol) {
   g.connect(ctx.destination);
   o.start(t);
   o.stop(t + dur);
+  track(o, t);
 }
 
 function noise(t) {
@@ -76,6 +92,7 @@ function noise(t) {
   s.connect(g);
   g.connect(ctx.destination);
   s.start(t);
+  track(s, t);
   return 1.5;
 }
 
@@ -94,7 +111,7 @@ function tones(t) {
     g.gain.linearRampToValueAtTime(o.type === 'sine' ? 0.22 : 0.08, s + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0005, s + 0.16);
     o.connect(g); g.connect(ctx.destination);
-    o.start(s); o.stop(s + 0.18);
+    o.start(s); o.stop(s + 0.18); track(o, s);
   }
   return n * step + 0.9;                         // ráfaga + silencio antes de la nota
 }
