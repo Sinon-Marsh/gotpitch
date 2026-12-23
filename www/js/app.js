@@ -41,6 +41,21 @@ function applyAppearance() {
   else delete document.documentElement.dataset.ap;
 }
 
+/* ================= HÁPTICA Y BOTÓN ATRÁS (app Android) ================= */
+const Cap = window.Capacitor && window.Capacitor.Plugins;
+// Una vibración corta confirma el acierto; una doble, más marcada, el error.
+function haptic(kind) {
+  try {
+    if (Cap && Cap.Haptics) {
+      if (kind === 'goal') Cap.Haptics.notification({ type: 'SUCCESS' });
+      else Cap.Haptics.impact({ style: kind === 'ok' ? 'LIGHT' : 'MEDIUM' });
+      if (kind === 'bad') setTimeout(() => Cap.Haptics.impact({ style: 'MEDIUM' }), 90);
+    } else if (navigator.vibrate) {
+      navigator.vibrate(kind === 'ok' ? 12 : kind === 'goal' ? [15, 60, 15] : [25, 50, 25]);
+    }
+  } catch (e) { /* sin vibración disponible */ }
+}
+
 /* ================= APRENDER ================= */
 let cur = null, answered = false, t0 = 0, last = null, lastMidi = null, picked = null, streak = 0;
 const BLOCK = 10;
@@ -57,7 +72,7 @@ function renderLearnCard() {
   if (card.dataset.l === String(L) + S().names) {
     // Misma nota: solo se anima el anillo y se actualiza el texto.
     card.querySelector('.fg').setAttribute('stroke-dasharray', dash);
-    card.querySelector('.cnt').textContent = `${ok} de ${store.NEEDED} aciertos`;
+    card.querySelector('.cnt').textContent = `${ok} de ${store.NEEDED} aciertos en las últimas ${store.WINDOW}`;
     return;
   }
   card.dataset.l = String(L) + S().names;
@@ -70,9 +85,8 @@ function renderLearnCard() {
       <span>${esc(nm(L))}</span>
     </div>
     <div class="grow">
-      <div class="lbl">Aprendiendo</div>
-      <div class="ttl cnt">${ok} de ${store.NEEDED} aciertos</div>
-      <div class="lbl">en las últimas ${store.WINDOW}</div>
+      <div class="ttl">Aprendiendo ${esc(nm(L))}</div>
+      <div class="lbl cnt">${ok} de ${store.NEEDED} aciertos en las últimas ${store.WINDOW}</div>
     </div>
     <button class="listen" id="listen" aria-label="Escuchar ${esc(nm(L))}">${SVG(ICON_SPEAKER, 'i22 white')}</button>`;
   $('listen').onclick = familiarize;
@@ -95,6 +109,7 @@ function withGoal(fn) {
   const r = fn();
   if (store.checkGoal(before)) {
     const n = store.dayStreak();
+    haptic('goal');
     setTimeout(() => { toast(`¡Meta de hoy cumplida! Llevas ${daysTxt(n)} seguido${n === 1 ? '' : 's'}`, 4500); replay($('dayChip'), 'bump'); }, 600);
   }
   renderDayChip();
@@ -200,6 +215,7 @@ function answer(pc) {
   streak = ok ? streak + 1 : 0;
   if (streak > store.state.best) { store.state.best = streak; store.save(); }
   drawKb(true);
+  haptic(ok ? 'ok' : 'bad');
   if (ok) bumpStreak();
   if (done) {
     store.promote(cur.pc);
@@ -392,6 +408,7 @@ function setArc(f, color) {
   const a = $('singArc');
   a.style.strokeDasharray = `${(Math.max(0, Math.min(1, f)) * ARC).toFixed(1)} ${ARC.toFixed(1)}`;
   a.style.stroke = color || '';
+  a.style.opacity = f > 0 ? 1 : 0;
 }
 
 function newSingTarget() {
@@ -439,7 +456,8 @@ function endMic() {
 function needleAt(d, bad) {
   const n = $('needle');
   n.className = 'on' + (bad ? ' bad' : '');
-  n.style.left = 50 + Math.max(-1, Math.min(1, d * 2)) * 50 + '%'; // la barra cubre ±50 cents
+  // La barra cubre ±50 cents; se mueve con transform para no recalcular el diseño en cada lectura.
+  $('needleWrap').style.transform = `translateX(${(Math.max(-1, Math.min(1, d * 2)) * 50).toFixed(1)}%)`;
 }
 
 function onPitch(f) {
@@ -467,6 +485,7 @@ function lock(mf) {
   const d = distToPc(mf, sTarget), cents = Math.round(d * 100), ok = Math.abs(d) <= 0.5;
   withGoal(() => store.recordSing(sTarget, ok, Math.abs(cents)));
   needleAt(d, !ok);
+  haptic(ok ? 'ok' : 'bad');
   setArc(1, ok ? '' : 'var(--bad)');
   replay($('v-sing').querySelector('.ringWrap'), ok ? 'win' : 'lose');
   const semis = Math.max(1, Math.abs(Math.round(d)));
@@ -499,8 +518,8 @@ function renderStats() {
   const anchors = st.notes.filter(n => n.status === 'ancla').length;
   const tp = store.todayProgress();
   $('bigStats').innerHTML = [
-    [daysTxt(tp.streak), `racha · mejor ${st.bestDays || tp.streak}`],
-    [`${Math.min(tp.count, 999)}/${tp.goal}`, tp.done ? 'meta de hoy ✓' : 'meta de hoy'],
+    [daysTxt(tp.streak), `mejor: ${st.bestDays || tp.streak}`],
+    [`${Math.min(tp.count, 999)}/${tp.goal}`, tp.done ? 'meta cumplida' : 'meta de hoy'],
     [tot ? Math.round((ok / tot) * 100) + '%' : '–', 'precisión'],
   ].map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
 
@@ -916,6 +935,15 @@ function go() {
   if (v === 'settings') renderSettings();
 }
 addEventListener('hashchange', go);
+
+// Atrás del sistema (Android): cierra el editor, luego vuelve a Aprender, y desde ahí sale de la app.
+if (Cap && Cap.App) {
+  Cap.App.addListener('backButton', () => {
+    if (!$('refEd').hidden) return closeRef();
+    if (route.v !== 'learn') { location.hash = '#learn'; return; }
+    Cap.App.exitApp();
+  });
+}
 
 store.load();
 applyAppearance();
