@@ -296,11 +296,14 @@ function answer(pc) {
     if (S().autoNext && !done) setTimeout(() => { if (answered && cur === c && route.v === 'learn') newRound(); }, 1100);
     return;
   }
-  plate.form(c.pc); plateCap(`era ${nm(c.pc)}`, `figura de ${nm(c.pc)}`);
+  // La arena toma en rojo la figura de la nota que marcaste; cuando suena la correcta,
+  // se reacomoda en su figura y se vuelve menta.
+  plate.form(pc, 'bad', 1, 550); plateCap(`marcaste ${nm(pc)}`, `figura de ${nm(pc)}`);
   setMsg(`Era ${nm(c.pc)}`);
   $('sub').textContent = `Marcaste ${nm(pc)} · escucha ${nm(c.pc)} otra vez`;
   setPills({ replay: true, next: 'Siguiente' });
-  sound([c.midi], { ref: S().ref, timbre: c.timbre, delay: 0.65 });
+  const at = sound([c.midi], { ref: S().ref, timbre: c.timbre, delay: 0.9 });
+  setTimeout(() => { if (cur === c && answered) { plate.form(c.pc, MINT, 1, 1000); plateCap(`era ${nm(c.pc)}`, `figura de ${nm(c.pc)}`); } }, at);
 }
 
 function answerBlock(pc, ms) {

@@ -32,10 +32,11 @@ function colors(el) {
   el.style.color = 'var(--sandOn)';
   el.style.borderTopColor = 'var(--sandOff)';
   el.style.outlineColor = 'var(--sandOk)';
+  el.style.caretColor = 'var(--bad)';
   const cs = getComputedStyle(el);
-  return { on: cs.color, off: cs.borderTopColor, ok: cs.outlineColor };
+  return { on: cs.color, off: cs.borderTopColor, ok: cs.outlineColor, bad: cs.caretColor };
 }
-const pick = (c, color) => (color === 'ok' ? c.ok : color || c.on);
+const pick = (c, color) => (color === 'ok' ? c.ok : color === 'bad' ? c.bad : color || c.on);
 
 function fit(canvas) {
   const dpr = Math.min(3, devicePixelRatio || 1);
@@ -76,8 +77,9 @@ export class Plate {
   // Mueve cada grano a su destino en "ms" milisegundos.
   _go(targets, ms, color) {
     const now = performance.now();
+    this.prev = this.color;
     this.g.forEach((p, i) => {
-      p.fx = p.x; p.fy = p.y;
+      p.fx = p.x; p.fy = p.y; p.was = p.on;
       p.tx = targets[i][0]; p.ty = targets[i][1]; p.on = !!targets[i][2];
       p.d = targets[i][2] ? this.rand() * 0.25 : 0;
     });
@@ -117,13 +119,15 @@ export class Plate {
     const c = colors(this.c);
     ctx.clearRect(0, 0, this.c.width, this.c.height);
     const shaking = now < this.shakeUntil, amp = shaking ? 0.006 : 0, gs = 1.6 * dpr;
-    const on = pick(c, this.color);
+    const on = pick(c, this.color), was = pick(c, this.prev);
     for (const p of this.g) {
       let k = this.dur ? Math.min(1, Math.max(0, (now - this.t0) / this.dur - p.d) / (1 - p.d)) : 1;
       k = 1 - Math.pow(1 - k, 3);                     // ease-out
       p.x = p.fx + (p.tx - p.fx) * k; p.y = p.fy + (p.ty - p.fy) * k;
       const jx = amp ? (this.rand() - 0.5) * amp : 0, jy = amp ? (this.rand() - 0.5) * amp : 0;
-      ctx.fillStyle = p.on && k > 0.6 ? on : c.off;
+      ctx.fillStyle = p.on && p.was ? (k < 0.5 ? was : on)
+        : p.on ? (k > 0.6 ? on : c.off)
+        : p.was && k < 0.4 ? was : c.off;
       ctx.fillRect(ox + (p.x + jx) * s, oy + (p.y + jy) * s, gs, gs);
     }
   }
