@@ -4,7 +4,7 @@ const VERSION = 'v21';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/audio.js', 'js/notes.js', 'js/pitch.js', 'js/store.js', 'js/refs.js', 'js/analysis.js',
-  'icons/icon-192.png',
+  'icons/icon-192.png', 'icons/icon.svg',
   'fonts/sora-latin-400-normal.woff2', 'fonts/sora-latin-500-normal.woff2', 'fonts/sora-latin-600-normal.woff2',
   'fonts/sora-latin-700-normal.woff2', 'fonts/sora-latin-800-normal.woff2', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];

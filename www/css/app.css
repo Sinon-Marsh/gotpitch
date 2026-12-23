@@ -433,3 +433,7 @@ input, .ttlInput { caret-color: var(--mint); }
 .combo.hot svg { fill: var(--mint); }
 .combo.out { animation: fadeOut .2s var(--ease-io) both; }
 @keyframes fadeOut { to { opacity: 0; transform: scale(.92); } }
+
+.brand { display: inline-flex; align-items: center; gap: 8px; }
+.brand img { border-radius: 7px; flex: none; }
+:root[data-ap=light] .brand img, :root:not([data-ap])[data-theme=light] .brand img { box-shadow: 0 0 0 1px var(--line); }
