@@ -2,6 +2,7 @@ import { noteName, fullName, midiOf, distToPc } from './notes.js';
 import { play, audio, TIMBRES, cancelPending } from './audio.js';
 import { startMic } from './pitch.js';
 import * as store from './store.js';
+import { Plate, drawStatic } from './sand.js';
 import * as refs from './refs.js';
 import * as analysis from './analysis.js';
 
@@ -57,6 +58,12 @@ function haptic(kind) {
 }
 
 /* ================= APRENDER ================= */
+// Placa de arena de Aprender y de la pantalla de acierto.
+const plate = new Plate($('sandC'));
+const hitPlate = new Plate($('hitSand'), 620);
+const MINT = 'ok';   // el menta del acierto, ajustado al modo claro u oscuro
+function plateCap(l, r = '') { $('plateL').textContent = l; $('plateR').textContent = r; }
+plateCap('toca Empezar');
 let cur = null, answered = false, t0 = 0, last = null, lastMidi = null, picked = null, streak = store.state.combo || 0;
 const BLOCK = 10;
 let blockRes = [], blockDone = [];
@@ -69,29 +76,29 @@ function renderLearnCard() {
   card.hidden = L == null;
   if (L == null) { card.dataset.l = ''; return; }
   const h = st.notes[L].hist, ok = h.reduce((a, b) => a + b, 0);
-  const C = 2 * Math.PI * 31, dash = `${(Math.min(1, ok / store.NEEDED) * C).toFixed(1)} ${C.toFixed(1)}`;
-  if (card.dataset.l === String(L) + S().names) {
-    // Misma nota: solo se anima el anillo y se actualiza el texto.
-    card.querySelector('.fg').setAttribute('stroke-dasharray', dash);
-    card.querySelector('.cnt').textContent = `${ok} de ${store.NEEDED} aciertos en las últimas ${store.WINDOW}`;
-    return;
-  }
+  if (card.dataset.l === String(L) + S().names) { fillStrip(card, L, h, ok); return; }
   card.dataset.l = String(L) + S().names;
   card.innerHTML = `
-    <div class="ringS">
-      <svg viewBox="0 0 72 72" role="img" aria-label="Progreso de ${esc(nm(L))}">
-        <circle cx="36" cy="36" r="31" style="stroke: var(--line)"></circle>
-        <circle class="fg" cx="36" cy="36" r="31" style="stroke: var(--purple)" stroke-dasharray="0 ${C.toFixed(1)}" transform="rotate(-90 36 36)"></circle>
-      </svg>
-      <span>${esc(nm(L))}</span>
+    <div class="stripTop">
+      <span class="lbl">Aprendiendo</span>
+      <b>${esc(nm(L))}</b>
+      <span class="mono cntN"></span>
+      <button class="listen" id="listen" aria-label="Escuchar ${esc(nm(L))}">${SVG(ICON_SPEAKER, 'i20 white')}</button>
     </div>
-    <div class="grow">
-      <div class="ttl">Aprendiendo ${esc(nm(L))}</div>
-      <div class="lbl cnt">${ok} de ${store.NEEDED} aciertos en las últimas ${store.WINDOW}</div>
-    </div>
-    <button class="listen" id="listen" aria-label="Escuchar ${esc(nm(L))}">${SVG(ICON_SPEAKER, 'i22 white')}</button>`;
+    <div class="grains" role="img"></div>
+    <div class="mono cnt"></div>`;
   $('listen').onclick = familiarize;
-  requestAnimationFrame(() => requestAnimationFrame(() => card.querySelector('.fg').setAttribute('stroke-dasharray', dash)));
+  fillStrip(card, L, h, ok);
+}
+// Tira con las últimas 20 respuestas: un punto lleno por acierto.
+function fillStrip(card, L, h, ok) {
+  const pad = Array(Math.max(0, store.WINDOW - h.length)).fill(-1).concat(h);
+  const g = card.querySelector('.grains');
+  g.innerHTML = pad.map(v => `<i class="${v === 1 ? 'y' : v === 0 ? 'n' : ''}"></i>`).join('');
+  g.setAttribute('aria-label', `${ok} aciertos en las últimas ${h.length} respuestas`);
+  card.querySelector('.cntN').textContent = `${ok}/${store.WINDOW}`;
+  const left = Math.max(0, store.NEEDED - ok);
+  card.querySelector('.cnt').textContent = left ? `faltan ${left} aciertos para que ${nm(L)} sea ancla` : `${nm(L)} está lista para ser ancla`;
 }
 
 function bumpStreak() { replay($('dayChip'), 'bump'); }
@@ -142,11 +149,32 @@ function withGoal(fn) {
   if (store.checkGoal(before)) {
     const n = store.dayStreak();
     haptic('goal');
-    setTimeout(() => { toast(`¡Meta de hoy cumplida! Llevas ${daysTxt(n)} seguido${n === 1 ? '' : 's'}`, 4500); replay($('dayChip'), 'bump'); }, 600);
+    setTimeout(() => { openDone(n); replay($('dayChip'), 'bump'); }, 900);
   }
   renderDayChip();
   return r;
 }
+// Lo que pasó en esta sesión, para la tarjeta de cierre.
+const sess = { best: 0, conf: {} };
+function openDone(n) {
+  const d = store.state.days[store.today()] || { n: 0, ok: 0 };
+  const top = Object.entries(sess.conf).sort((a, b) => b[1] - a[1])[0];
+  $('doneSub').textContent = `Llevas ${daysTxt(n)} seguido${n === 1 ? '' : 's'}. Mañana vuelve para no perder la racha.`;
+  $('doneStats').innerHTML = [
+    [`${d.n}`, 'respuestas hoy'],
+    [d.n ? `${Math.round((d.ok / d.n) * 100)} %` : '–', 'precisión de hoy'],
+    [`${sess.best}`, 'mejor racha de la sesión'],
+    [top ? top[0] : '—', top ? `te confundiste ${top[1]} ${top[1] === 1 ? 'vez' : 'veces'}` : 'sin confusiones'],
+  ].map(([b, t]) => `<div><b class="mono">${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
+  $('doneScrim').hidden = $('doneCard').hidden = false;
+  const L = store.state.learning;
+  requestAnimationFrame(() => drawStatic($('doneFig'), L != null ? L : (cur ? cur.pc : 2), 'formed', 'ok'));
+}
+function closeDone() { $('doneScrim').hidden = $('doneCard').hidden = true; }
+$('doneGo').addEventListener('click', () => { closeDone(); if (route.v === 'learn' && answered) newRound(); });
+$('doneStatsBtn').addEventListener('click', closeDone);
+$('doneScrim').addEventListener('click', closeDone);
+
 $('dayChip').addEventListener('click', () => {
   const p = store.todayProgress();
   toast(p.done ? `Meta de hoy cumplida · racha de ${daysTxt(p.streak)}` : `Hoy: ${p.count} de ${p.goal} · racha de ${daysTxt(p.streak)}`);
@@ -164,6 +192,7 @@ function sound(midis, opts, dur = 1600) {
   const eq = $('eq');
   setTimeout(() => eq.classList.add('on'), ms);
   eqT = setTimeout(() => eq.classList.remove('on'), ms + dur);
+  setTimeout(() => plate.shake(dur), ms);
   return ms;
 }
 
@@ -232,7 +261,8 @@ function newRound() {
   last = pc; lastMidi = cur.midi; answered = false; picked = null;
   if (S().block && blockRes.length >= BLOCK) blockRes = [];
   setMsg('¿Qué nota es?');
-  $('sub').textContent = S().block ? `Ronda: ${blockRes.length + 1} de ${BLOCK}` : 'Toca la tecla';
+  $('sub').textContent = S().block ? `Ronda: ${blockRes.length + 1} de ${BLOCK}` : 'La arena tomará su forma cuando respondas';
+  plate.scatter(); plateCap('escucha', S().block ? `${blockRes.length + 1}/${BLOCK}` : '');
   setPills({ replay: true, next: null });
   drawKb();
   const wait = sound([cur.midi], { ref: S().ref, timbre: cur.timbre, eraser: S().eraser });
@@ -246,6 +276,8 @@ function answer(pc) {
   const ok = pc === cur.pc;
   const done = withGoal(() => store.recordAnswer(cur.pc, pc, ms));
   setCombo(ok ? streak + 1 : 0);
+  sess.best = Math.max(sess.best, streak);
+  if (!ok) { const k = `${nm(cur.pc)} con ${nm(pc)}`; sess.conf[k] = (sess.conf[k] || 0) + 1; }
   drawKb(true);
   haptic(ok ? 'ok' : 'bad');
   if (ok) bumpStreak();
@@ -256,6 +288,7 @@ function answer(pc) {
   renderLearnCard();
   const c = cur;
   if (ok) {
+    plate.form(c.pc, MINT); plateCap('correcto', `figura de ${nm(c.pc)}`);
     if (S().confirm) { showHit(c, ms, done); return; }
     setMsg('¡Correcto!');
     $('sub').textContent = `${fn(c.midi)} · ${(ms / 1000).toFixed(1)} s`;
@@ -263,6 +296,7 @@ function answer(pc) {
     if (S().autoNext && !done) setTimeout(() => { if (answered && cur === c && route.v === 'learn') newRound(); }, 1100);
     return;
   }
+  plate.form(c.pc); plateCap(`era ${nm(c.pc)}`, `figura de ${nm(c.pc)}`);
   setMsg(`Era ${nm(c.pc)}`);
   $('sub').textContent = `Marcaste ${nm(pc)} · escucha ${nm(c.pc)} otra vez`;
   setPills({ replay: true, next: 'Siguiente' });
@@ -358,27 +392,14 @@ function makeScrollWave(buf, start, dur, mark, label, pc) {
   };
 }
 
-// Chispas que salen del círculo de acierto.
-function burst() {
-  const w = $('checkWrap');
-  w.querySelectorAll('.spark').forEach(x => x.remove());
-  replay(w.querySelector('.check'));
-  const cols = ['#6FF7D8', '#9E44CF', '#416894', '#6FF7D8'];
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2 + Math.random() * 0.4, d = 70 + Math.random() * 40;
-    const sp = document.createElement('i');
-    sp.className = 'spark';
-    sp.style.cssText = `--dx:${(Math.cos(a) * d).toFixed(0)}px;--dy:${(Math.sin(a) * d).toFixed(0)}px;background:${cols[i % 4]};animation-delay:${(Math.random() * 60).toFixed(0)}ms;width:${6 + (i % 3) * 2}px;height:${6 + (i % 3) * 2}px`;
-    w.appendChild(sp);
-  }
-}
 let hitRun = 0, hitAnim = 0;
 function hideHit() { hitRun++; cancelPending(); cancelAnimationFrame(hitAnim); refs.stopSegment(); $('hit').hidden = true; }
 
 async function showHit(c, ms, done) {
   const run = ++hitRun;
   $('hit').hidden = false;
-  burst();
+  $('hitFig').textContent = `figura de ${nm(c.pc)}`;
+  hitPlate.scatter(0); requestAnimationFrame(() => hitPlate.form(c.pc, MINT, 1, 1100));
   $('hitNote').textContent = nm(c.pc);
   $('hitSub').textContent = `${fn(c.midi)}${ms > 50 ? ` · ${(ms / 1000).toFixed(1)} s` : ''} · ${streak} seguida${streak === 1 ? '' : 's'}`;
   $('stepNote').textContent = `Nota ${fn(c.midi)}`;
@@ -488,8 +509,13 @@ function endMic() {
 function needleAt(d, bad) {
   const n = $('needle');
   n.className = 'on' + (bad ? ' bad' : '');
-  // La barra cubre ±50 cents; se mueve con transform para no recalcular el diseño en cada lectura.
-  $('needleWrap').style.transform = `translateX(${(Math.max(-1, Math.min(1, d * 2)) * 50).toFixed(1)}%)`;
+  // La aguja recorre ±60° del anillo para ±50 cents; arriba es afinada.
+  const k = Math.max(-1, Math.min(1, d * 2));
+  $('needleWrap').style.transform = `translateX(${(k * 50).toFixed(1)}%)`;
+  const g = $('singNeedle');
+  g.style.transform = `rotate(${(k * 60).toFixed(1)}deg)`;
+  g.classList.toggle('bad', !!bad);
+  g.classList.add('on');
 }
 
 function onPitch(f) {
@@ -548,7 +574,7 @@ const TOUR = [
   { t: 'Entrena tu oído absoluto', art: `<img src="icons/icon.svg" alt="" width="132" height="132" class="tIcon">`,
     p: '<p>GotPitch te enseña a reconocer cada nota de oído, sin comparar con otra. Aprendes <b>una nota a la vez</b>, partiendo de las que ya conoces.</p>' },
   { t: 'Escucha y toca la tecla', art: `<div class="tEq"><i></i><i></i><i></i><i></i></div>${KEY_SVG(4)}`,
-    p: '<p>Suena una nota. Toca en el piano la que crees que es. Si fallas, te dice cuál era y la vuelve a tocar.</p><p>Antes de cada nota suenan unos tonos al azar para borrar la anterior, así no puedes adivinar por intervalos.</p>' },
+    p: '<p>Suena una nota y la arena de la placa vibra. Toca en el piano la que crees que es: al acertar, la arena forma la figura de esa nota. Si fallas, te muestra la figura correcta y vuelve a tocar la nota.</p><p>Antes de cada nota suenan unos tonos al azar para borrar la anterior, así no puedes adivinar por intervalos.</p>' },
   { t: 'Tus notas', art: `<div class="tTiles"><div class="ancla"><b>Re</b><span>Ancla</span></div><div class="aprendiendo"><b>Mi♭</b><span>Aprendiendo</span></div><div class="pendiente"><b>Fa♯</b><span>Pendiente</span></div></div>`,
     p: '<p><b>Ancla</b>: las que ya reconoces. <b>Aprendiendo</b>: la nota nueva que estás practicando. <b>Pendiente</b>: las que vienen después.</p><p>Márcalas en <b>Ajustes › Notas</b>: toca una nota para cambiar su estado.</p>' },
   { t: 'Avanza a tu ritmo', art: `<div class="tCard"><div class="tRing"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="25" class="bg"/><circle cx="30" cy="30" r="25" class="fg" transform="rotate(-90 30 30)"/></svg><b>Mi♭</b></div><div><b>Aprendiendo Mi♭</b><span>15 de 18 aciertos en las últimas 20</span></div></div>`,
@@ -625,8 +651,13 @@ function renderStats() {
   $('tiles').innerHTML = st.notes.map((n, pc) => {
     const p = n.n ? Math.round((n.ok / n.n) * 100) + '%' : '—';
     const sing = n.sing.ok ? `<small>canto ±${Math.round(n.sing.abs / n.sing.ok)}¢</small>` : '';
-    return `<div class="${n.status}" style="--i:${pc}"><b>${esc(nm(pc))}</b><div><span>${p}</span>${sing ? '<br>' + sing : ''}</div></div>`;
+    return `<div class="${n.status}" style="--i:${pc}"><canvas class="fig" data-pc="${pc}" aria-hidden="true"></canvas><div class="tRow"><b>${esc(nm(pc))}</b><span class="mono">${p}</span></div>${sing}</div>`;
   }).join('');
+  // Figura de arena de cada nota: completa si es ancla, a medias si la aprendes, suelta si está pendiente.
+  requestAnimationFrame(() => $('tiles').querySelectorAll('canvas.fig').forEach(cv => {
+    const pc = +cv.dataset.pc, s = st.notes[pc].status;
+    drawStatic(cv, pc, s === 'ancla' ? 'formed' : s === 'aprendiendo' ? 'learning' : 'scattered', s === 'aprendiendo' ? '#B36BDB' : null);
+  }));
 
   const cols = [];
   for (let i = 13; i >= 0; i--) {
@@ -714,10 +745,27 @@ function renderSettings() {
 $('noteGrid').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
-  const pc = +b.dataset.pc, s = store.state.notes[pc].status;
-  store.setStatus(pc, s === 'pendiente' ? 'aprendiendo' : s === 'aprendiendo' ? 'ancla' : 'pendiente');
-  renderSettings();
+  openStatus(+b.dataset.pc);
 });
+// Hoja para elegir el estado de una nota: evita cambiarla por un toque de más.
+let stPc = null;
+function openStatus(pc) {
+  stPc = pc;
+  const s = store.state.notes[pc].status;
+  $('stTitle').textContent = nm(pc);
+  $('stOpts').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === s)));
+  $('stScrim').hidden = $('stSheet').hidden = false;
+  requestAnimationFrame(() => drawStatic($('stFig'), pc, s === 'ancla' ? 'formed' : s === 'aprendiendo' ? 'learning' : 'scattered'));
+}
+function closeStatus() { $('stScrim').hidden = $('stSheet').hidden = true; stPc = null; }
+$('stOpts').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || stPc == null) return;
+  store.setStatus(stPc, b.dataset.s);
+  closeStatus(); renderSettings(); renderLearnCard();
+});
+$('stCancel').addEventListener('click', closeStatus);
+$('stScrim').addEventListener('click', closeStatus);
 $('timbreOpts').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -1022,6 +1070,8 @@ function go() {
   if (v !== route.v) cancelPending();
   route.v = v;
   if (!$('refEd').hidden) closeRef();
+  if (!$('doneCard').hidden && v !== 'learn') closeDone();
+  if (!$('stSheet').hidden) closeStatus();
   Object.entries(VIEWS).forEach(([k, id]) => {
     $(id).hidden = k !== v;
     const t = $('t-' + k);
@@ -1040,6 +1090,8 @@ addEventListener('hashchange', go);
 if (Cap && Cap.App) {
   Cap.App.addListener('backButton', () => {
     if (!$('tour').hidden) return closeTour();
+    if (!$('stSheet').hidden) return closeStatus();
+    if (!$('doneCard').hidden) return closeDone();
     if (!$('refEd').hidden) return closeRef();
     if (route.v !== 'learn') { location.hash = '#learn'; return; }
     Cap.App.exitApp();

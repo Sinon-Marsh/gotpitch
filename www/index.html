@@ -23,16 +23,21 @@
   <section class="view" id="v-learn">
     <header class="bar">
       <span class="brand"><img src="icons/icon.svg" alt="" width="28" height="28">GotPitch</span>
-      <span class="chip combo" id="combo" hidden aria-live="polite"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10.6 2.5c.4 2.6-1 3.9-2.3 5.3C7 9.2 6 10.6 6 12.6A4 4 0 0 0 10 16.5a4 4 0 0 0 4-3.9c0-1.6-.7-2.6-1.4-3.5-.2 1-.8 1.7-1.6 2 .7-2.9.2-6.4-.4-8.6z"/></svg><span id="comboN">0</span></span>
+      <span class="chip combo" id="combo" hidden aria-live="polite"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10.6 2.5c.4 2.6-1 3.9-2.3 5.3C7 9.2 6 10.6 6 12.6A4 4 0 0 0 10 16.5a4 4 0 0 0 4-3.9c0-1.6-.7-2.6-1.4-3.5-.2 1-.8 1.7-1.6 2 .7-2.9.2-6.4-.4-8.6z"/></svg><span id="comboN" class="mono">0</span></span>
       <button class="chip btnChip dayChip" id="dayChip" aria-label="Racha diaria">
         <svg viewBox="0 0 20 20" class="dayRing" aria-hidden="true"><circle cx="10" cy="10" r="7.5" class="bg"/><circle cx="10" cy="10" r="7.5" class="fg" id="dayArc" transform="rotate(-90 10 10)"/><path d="M11 4.8 7 11h3l-.6 4.2L13.4 9h-3z" class="bolt"/></svg>
-        <span id="streak">0 días</span>
+        <span id="streak" class="mono">0 días</span>
       </button>
     </header>
 
     <div class="card learnCard" id="learnCard"></div>
 
     <div class="stage">
+      <div class="plate" id="plate">
+        <canvas id="sandC" aria-hidden="true"></canvas>
+        <span class="pl mono" id="plateL">toca Empezar</span>
+        <span class="pr mono" id="plateR"></span>
+      </div>
       <div class="prompt">
         <div class="eq" id="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         <h1 class="q" id="msg">¿Lista tu oreja?</h1>
@@ -48,9 +53,13 @@
     <!-- Acierto -->
     <div class="hit" id="hit" hidden>
       <div class="hitTop">
-        <div class="checkWrap" id="checkWrap"><div class="check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg></div></div>
+        <div class="plate hitPlate" id="checkWrap">
+          <canvas id="hitSand" aria-hidden="true"></canvas>
+          <span class="pl mono okTxt">correcto</span>
+          <span class="pr mono" id="hitFig"></span>
+        </div>
         <div class="hitNote" id="hitNote">Re</div>
-        <p class="sub" id="hitSub"></p>
+        <p class="sub mono" id="hitSub"></p>
       </div>
       <div class="card refCard" id="hitRef">
         <div class="refHead">
@@ -80,11 +89,13 @@
         <circle cx="124" cy="124" r="112" class="ringBg"/>
         <circle cx="124" cy="124" r="112" class="ringFg" id="singArc"/>
         <circle cx="124" cy="124" r="88" class="ringIn"/>
+        <circle cx="124" cy="12" r="6" class="sTgt"/>
+        <g id="singNeedle" class="sNd"><path d="M124 2 L124 40"/></g>
       </svg>
       <div class="ringTxt"><div class="target" id="singTarget">—</div><span class="lbl">cualquier octava</span></div>
     </div>
-    <div class="meter">
-      <div class="scale"><span>−50 ¢</span><span>afinada</span><span>+50 ¢</span></div>
+    <div class="meter sMeter">
+      <div class="scale mono"><span>−50 ¢</span><span>la aguja arriba = afinada</span><span>+50 ¢</span></div>
       <div class="track"><i class="zone"></i><span class="nd" id="needleWrap"><b id="needle"></b></span></div>
       <p class="heard" id="heard">&nbsp;</p>
     </div>
@@ -106,7 +117,7 @@
     </div>
     <div class="panel" id="p-notes">
       <div class="tiles" id="tiles"></div>
-      <div class="legend"><span><i class="lg blue"></i>Ancla</span><span><i class="lg purple"></i>Aprendiendo</span><span><i class="lg empty"></i>Pendiente</span></div>
+      <div class="legend sandLegend"><span>Figura completa: ancla</span><span class="lp">A medias: aprendiendo</span><span>Arena suelta: pendiente</span></div>
     </div>
     <div class="panel" id="p-days" hidden>
       <div class="cols" id="dayCols"></div>
@@ -120,7 +131,7 @@
 
   <!-- ============ AJUSTES ============ -->
   <section class="view" id="v-settings" hidden>
-    <h1 class="title big">Ajustes</h1>
+    <header class="bar"><h1 class="title big">Ajustes</h1><a class="chip btnChip" href="#learn" id="practice">Practicar</a></header>
     <div class="seg segTabs" role="tablist" id="setTabs">
       <button role="tab" data-t="notas" aria-selected="true">Notas</button>
       <button role="tab" data-t="sonido" aria-selected="false">Sonido</button>
@@ -130,7 +141,7 @@
     </div>
 
     <div class="panel" id="s-notas">
-      <p class="lbl">Toca una nota para cambiar su estado: pendiente → aprendiendo → ancla.</p>
+      <p class="lbl">Toca una nota para elegir si es ancla, la que aprendes o pendiente.</p>
       <div class="tiles" id="noteGrid"></div>
       <div class="legend"><span><i class="lg blue"></i>Ancla</span><span><i class="lg purple"></i>Aprendiendo</span><span><i class="lg empty"></i>Pendiente</span></div>
     </div>
@@ -244,6 +255,31 @@
 </nav>
 
 <div class="toast" id="toast" role="status" hidden></div>
+
+<!-- Estado de una nota -->
+<div class="scrim" id="stScrim" hidden></div>
+<div class="pop" id="stSheet" role="dialog" aria-modal="true" aria-labelledby="stTitle" hidden>
+  <div class="popTop"><canvas class="fig" id="stFig" aria-hidden="true"></canvas><div><div class="ttl" id="stTitle">Re</div><p class="lbl">¿Cómo va esta nota?</p></div></div>
+  <div class="stOpts" id="stOpts">
+    <button data-s="ancla"><b>Ancla</b><span>Ya la reconoces sin ayuda</span></button>
+    <button data-s="aprendiendo"><b>Aprendiendo</b><span>La practicas ahora; solo una a la vez</span></button>
+    <button data-s="pendiente"><b>Pendiente</b><span>Viene después</span></button>
+  </div>
+  <button class="pill soft" id="stCancel">Cancelar</button>
+</div>
+
+<!-- Cierre: meta de hoy cumplida -->
+<div class="scrim" id="doneScrim" hidden></div>
+<div class="pop" id="doneCard" role="dialog" aria-modal="true" aria-labelledby="doneTtl" hidden>
+  <canvas class="fig doneFig" id="doneFig" aria-hidden="true"></canvas>
+  <h2 class="tourTtl" id="doneTtl">Meta de hoy cumplida</h2>
+  <p class="lbl" id="doneSub"></p>
+  <div class="doneStats" id="doneStats"></div>
+  <div class="pills">
+    <a class="pill soft" href="#stats" id="doneStatsBtn">Ver progreso</a>
+    <button class="pill blue grow" id="doneGo">Seguir practicando</button>
+  </div>
+</div>
 
 <!-- ============ TUTORIAL ============ -->
 <div class="tour" id="tour" role="dialog" aria-modal="true" aria-labelledby="tourTtl" hidden>
