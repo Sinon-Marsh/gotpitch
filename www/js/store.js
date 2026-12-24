@@ -26,6 +26,7 @@ function fresh() {
     best: 0,      // mejor racha de aciertos seguidos
     combo: 0,     // racha de aciertos seguidos actual
     tour: false,  // ya vio el tutorial
+    oct: {},      // respuestas y errores por octava: { 3: { n, err } }
     bestDays: 0,
   };
 }
@@ -46,7 +47,7 @@ function merge(base, j) {
   delete js.noise;
   Object.assign(base.settings, js);
   if (Array.isArray(j.notes)) j.notes.forEach((n, i) => base.notes[i] && Object.assign(base.notes[i], n));
-  for (const k of ['learning', 'conf', 'days', 'log', 'best', 'combo', 'bestDays', 'tour']) if (k in j) base[k] = j[k];
+  for (const k of ['learning', 'conf', 'days', 'log', 'best', 'combo', 'bestDays', 'tour', 'oct']) if (k in j) base[k] = j[k];
   return base;
 }
 
@@ -70,8 +71,9 @@ function day() {
 }
 
 // Registra una respuesta de identificación. Devuelve true si la nota en aprendizaje quedó dominada.
-export function recordAnswer(target, answer, ms) {
+export function recordAnswer(target, answer, ms, oct) {
   const ok = target === answer;
+  if (oct != null) { const o = state.oct[oct] || (state.oct[oct] = { n: 0, err: 0 }); o.n++; if (!ok) o.err++; }
   const n = state.notes[target];
   n.n++; if (ok) n.ok++;
   n.hist.push(ok ? 1 : 0);

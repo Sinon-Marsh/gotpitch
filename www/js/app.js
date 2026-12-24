@@ -274,7 +274,7 @@ function answer(pc) {
   const ms = Math.max(0, performance.now() - t0);
   if (S().block) return answerBlock(pc, ms);
   const ok = pc === cur.pc;
-  const done = withGoal(() => store.recordAnswer(cur.pc, pc, ms));
+  const done = withGoal(() => store.recordAnswer(cur.pc, pc, ms, Math.floor(cur.midi / 12) - 1));
   setCombo(ok ? streak + 1 : 0);
   sess.best = Math.max(sess.best, streak);
   if (!ok) { const k = `${nm(cur.pc)} con ${nm(pc)}`; sess.conf[k] = (sess.conf[k] || 0) + 1; }
@@ -311,7 +311,7 @@ function answer(pc) {
 
 function answerBlock(pc, ms) {
   const ok = pc === cur.pc;
-  const done = withGoal(() => store.recordAnswer(cur.pc, pc, ms));
+  const done = withGoal(() => store.recordAnswer(cur.pc, pc, ms, Math.floor(cur.midi / 12) - 1));
   if (done) { store.promote(cur.pc); blockDone.push(cur.pc); }
   blockRes.push({ midi: cur.midi, pc, ok });
   // Sin revelar si fue correcto: solo se marca brevemente la tecla tocada.
@@ -648,16 +648,16 @@ function renderStats() {
   const anchors = st.notes.filter(n => n.status === 'ancla').length;
   const tp = store.todayProgress();
   $('bigStats').innerHTML = [
-    [daysTxt(tp.streak), `seguidos · mejor ${st.bestDays || tp.streak}`],
+    [String(tp.streak), `días · mejor ${st.bestDays || tp.streak}`],
     [`${Math.min(tp.count, 999)}/${tp.goal}`, tp.done ? 'meta cumplida' : 'meta de hoy'],
-    [`${streak} acierto${streak === 1 ? '' : 's'}`, `seguidos · mejor ${st.best || 0}`],
+    [String(streak), `aciertos · mejor ${st.best || 0}`],
     [tot ? Math.round((ok / tot) * 100) + '%' : '–', 'precisión'],
   ].map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
 
   $('tiles').innerHTML = st.notes.map((n, pc) => {
     const p = n.n ? Math.round((n.ok / n.n) * 100) + '%' : '—';
     const sing = n.sing.ok ? `<small>canto ±${Math.round(n.sing.abs / n.sing.ok)}¢</small>` : '';
-    return `<div class="${n.status}" style="--i:${pc}"><canvas class="fig" data-pc="${pc}" aria-hidden="true"></canvas><div class="tRow"><b>${esc(nm(pc))}</b><span class="mono">${p}</span></div>${sing}</div>`;
+    return `<div class="${n.status}" style="--i:${pc}"><canvas class="fig" data-pc="${pc}" aria-hidden="true"></canvas><div class="tRow"><b>${esc(nm(pc))}</b><span class="mono">${p}${sing ? `<br><small>${sing}</small>` : ''}</span></div></div>`;
   }).join('');
   // Figura de arena de cada nota: completa si es ancla, a medias si la aprendes, suelta si está pendiente.
   requestAnimationFrame(() => $('tiles').querySelectorAll('canvas.fig').forEach(cv => {
@@ -676,11 +676,26 @@ function renderStats() {
   $('dayCols').innerHTML = cols.join('');
   $('daysCap').textContent = `Respuestas por día · meta ${S().goal} · menta = cumplida`;
 
-  const top = Object.entries(st.conf).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const top = Object.entries(st.conf).sort((a, b) => b[1] - a[1]).slice(0, 3);
   const mx = top.length ? top[0][1] : 1;
   $('confList').innerHTML = top.length
     ? top.map(([k, c]) => { const [a, b] = k.split('>'); return `<div class="conf"><b>${esc(nm(+a))}</b><span class="lbl">confundida con</span><b>${esc(nm(+b))}</b><div class="bar2"><i style="width:${Math.round((c / mx) * 100)}%"></i></div><em>${c}</em></div>`; }).join('')
     : '<div class="empty">Aún no hay confusiones. ¡Vas muy bien!</div>';
+  // Errores por registro (octava), para ver si fallas más en graves o agudos.
+  const REG = o => (o <= 3 ? 'grave' : o === 4 ? 'media' : 'aguda');
+  const octs = Object.entries(st.oct || {}).map(([o, v]) => [+o, v]).filter(([, v]) => v.n).sort((a, b) => a[0] - b[0]);
+  if (octs.length) {
+    const worst = octs.reduce((w, x) => (x[1].err / x[1].n > w[1].err / w[1].n ? x : w));
+    $('octList').innerHTML = octs.map(([o, v]) => {
+      const pct = Math.round((v.err / v.n) * 100);
+      return `<div class="oct${o === worst[0] && v.err ? ' worst' : ''}"><b>Octava ${o}</b><span class="lbl">${REG(o)}</span><div class="bar2"><i style="width:${pct}%"></i></div><em class="mono">${pct} %</em></div>`;
+    }).join('');
+    const wp = Math.round((worst[1].err / worst[1].n) * 100);
+    $('octCap').textContent = worst[1].err ? `Te equivocas más en la octava ${worst[0]} (${REG(worst[0])}): ${wp} % de error en ${worst[1].n} respuestas.` : 'Sin errores en ninguna octava. ¡Muy bien!';
+  } else {
+    $('octList').innerHTML = '';
+    $('octCap').textContent = 'Se irá llenando con tus próximas respuestas.';
+  }
   $('unlocks').textContent = st.log.length ? st.log.map(e => `${nm(e.pc)} (${e.d})`).join(' · ') : 'Cuando domines una nota nueva aparecerá aquí.';
 }
 $('statTabs').addEventListener('click', e => {

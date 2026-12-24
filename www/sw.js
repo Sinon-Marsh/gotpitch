@@ -1,6 +1,6 @@
 // Service worker: permite usar la app sin conexión.
 // GitHub Actions reemplaza VERSION con el commit en cada publicación.
-const VERSION = 'v26';
+const VERSION = 'v27';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/audio.js', 'js/notes.js', 'js/pitch.js', 'js/store.js', 'js/refs.js', 'js/analysis.js', 'js/sand.js',

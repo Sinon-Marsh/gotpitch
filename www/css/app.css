@@ -597,3 +597,28 @@ a.pill { text-decoration: none; display: inline-flex; align-items: center; justi
 @media (prefers-reduced-motion: reduce) { .scrim, .pop { animation: fade .2s ease; } @keyframes popUp { from { opacity: 0; } } }
 /* Sin rótulos sobre la placa: la figura habla sola */
 .plate .pl, .plate .pr { display: none; }
+
+/* Progreso cabe sin encimarse con la barra */
+#bigStats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+#bigStats div { padding: 10px 10px; border-radius: 18px; }
+#bigStats b { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 500; font-size: 20px; letter-spacing: -.5px; }
+#bigStats span { font-size: 11px; line-height: 1.25; display: block; }
+#tiles { grid-auto-rows: minmax(0, 1fr); min-height: 0; }
+#tiles > div { min-height: 0; }
+#tiles .fig { bottom: 34px; height: calc(100% - 34px); }
+#tiles .tRow span { text-align: right; line-height: 1.15; }
+#tiles .tRow small { font-size: 10px; opacity: .85; }
+#p-conf { overflow-y: auto; scrollbar-width: none; }
+.confList { flex: none; }
+.octList { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 6px; }
+.oct { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 8px; }
+.oct b { font-size: 15px; }
+.oct .lbl { margin: 0; }
+.oct em { font-style: normal; font-size: 13px; color: var(--mute); }
+.oct.worst b, .oct.worst em { color: var(--bad); }
+.oct.worst .bar2 i { background: var(--bad); }
+.octCard #octCap { margin: 0; }
+.oct .bar2 { height: 8px; border-radius: 4px; background: var(--surf2); overflow: hidden; }
+.oct .bar2 i { display: block; height: 100%; background: var(--purple); border-radius: 4px; }
+#p-conf { padding-bottom: 12px; -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
+#p-conf .conf { padding-top: 10px; padding-bottom: 10px; }
