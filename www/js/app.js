@@ -3,6 +3,7 @@ import { play, audio, TIMBRES, cancelPending } from './audio.js';
 import { startMic } from './pitch.js';
 import * as store from './store.js';
 import { Plate, drawStatic } from './sand.js';
+import * as backup from './backup.js';
 import * as refs from './refs.js';
 import * as analysis from './analysis.js';
 
@@ -808,23 +809,30 @@ $('refUp').addEventListener('click', () => stepRef(1));
 for (const k of ['jump', 'block', 'autoNext', 'showAll', 'confirm']) $(k).addEventListener('change', () => { S()[k] = $(k).checked; store.save(); });
 
 $('export').addEventListener('click', async () => {
-  const text = JSON.stringify(store.state, null, 1);
-  try { await navigator.clipboard.writeText(text); $('dataMsg').textContent = 'Respaldo copiado al portapapeles. Pégalo en una nota para guardarlo.'; return; } catch (e) { /* sin portapapeles */ }
+  const btn = $('export'); btn.disabled = true;
+  $('dataMsg').textContent = 'Preparando respaldo…';
   try {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    a.download = `gotpitch-${store.today()}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    $('dataMsg').textContent = 'Respaldo descargado.';
-  } catch (e) { $('dataMsg').textContent = 'No se pudo exportar en este dispositivo.'; }
+    const { text, songs } = await backup.build();
+    const how = await backup.save(text, `gotpitch-${store.today()}.json`);
+    const what = songs ? `con ${songs} canci${songs === 1 ? 'ón' : 'ones'}` : 'sin canciones';
+    $('dataMsg').textContent = how === 'cancel' ? '' : how === 'shared' ? `Respaldo listo ${what}. Guárdalo en Drive o en Archivos.` : `Respaldo descargado ${what}.`;
+  } catch (e) {
+    // Último recurso: el progreso al portapapeles (sin audios).
+    try { await navigator.clipboard.writeText(JSON.stringify(store.state)); $('dataMsg').textContent = 'No se pudo guardar el archivo; copié tu progreso (sin canciones) al portapapeles.'; }
+    catch (_) { $('dataMsg').textContent = 'No se pudo exportar en este dispositivo.'; }
+  } finally { btn.disabled = false; }
 });
 $('import').addEventListener('change', async e => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
-  try { store.importJSON(await file.text()); applyAppearance(); renderSettings(); $('dataMsg').textContent = 'Datos importados.'; }
-  catch (err) { $('dataMsg').textContent = 'Ese archivo no es un respaldo válido.'; }
+  $('dataMsg').textContent = 'Importando…';
+  try {
+    const songs = await backup.restore(await file.text());
+    applyAppearance(); renderSettings(); renderLearnCard();
+    streak = store.state.combo || 0; renderCombo(false); renderDayChip();
+    $('dataMsg').textContent = songs ? `Datos y ${songs} canci${songs === 1 ? 'ón' : 'ones'} importados.` : 'Datos importados.';
+  } catch (err) { $('dataMsg').textContent = 'Ese archivo no es un respaldo válido.'; }
 });
 let armed = false;
 $('reset').addEventListener('click', () => {
