@@ -622,3 +622,9 @@ a.pill { text-decoration: none; display: inline-flex; align-items: center; justi
 .oct .bar2 i { display: block; height: 100%; background: var(--purple); border-radius: 4px; }
 #p-conf { padding-bottom: 12px; -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
 #p-conf .conf { padding-top: 10px; padding-bottom: 10px; }
+/* Ajustes: los paneles largos se deslizan dentro, sin quedar bajo la barra */
+#v-settings .panel { overflow-y: auto; scrollbar-width: none; padding-bottom: 16px;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 24px), transparent); mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
+#v-settings .panel::-webkit-scrollbar { display: none; }
+#s-datos > .rowc { flex-direction: row; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; }
+#s-datos > .rowc > span { font-weight: 600; }

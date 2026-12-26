@@ -40,7 +40,7 @@
       </div>
       <div class="prompt">
         <div class="eq" id="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <h1 class="q" id="msg">¿Lista tu oreja?</h1>
+        <h1 class="q" id="msg">¿Ready?</h1>
         <p class="sub" id="sub">Toca «Empezar» y escucha.</p>
       </div>
       <div class="kb" id="kb"></div>
@@ -138,7 +138,7 @@
       <button role="tab" data-t="sonido" aria-selected="false">Sonido</button>
       <button role="tab" data-t="practica" aria-selected="false">Práctica</button>
       <button role="tab" data-t="refs" aria-selected="false">Referencias</button>
-      <button role="tab" data-t="datos" aria-selected="false">Datos</button>
+      <button role="tab" data-t="datos" aria-selected="false">General</button>
     </div>
 
     <div class="panel" id="s-notas">
@@ -156,8 +156,6 @@
         <div><div class="lbl">La de referencia</div><div class="val" id="refTxt">440 Hz</div></div>
         <div class="stepper"><button id="refDown" aria-label="Bajar">−</button><button id="refUp" aria-label="Subir">+</button></div>
       </div>
-      <div class="card rowc"><span>Notación</span><div class="segS" id="namesSeg"></div></div>
-      <div class="card rowc"><span>Apariencia</span><div class="segS" id="apSeg"></div></div>
     </div>
 
     <div class="panel" id="s-practica" hidden>
@@ -179,6 +177,8 @@
     </div>
 
     <div class="panel" id="s-datos" hidden>
+      <div class="card rowc"><span>Apariencia</span><div class="segS" id="apSeg"></div></div>
+      <div class="card rowc"><span>Notación</span><div class="segS" id="namesSeg"></div></div>
       <div class="card">
         <div class="ttl">Respaldo</div>
         <p class="lbl">Guarda tu progreso y tus ajustes, o pásalos a otro dispositivo. No incluye los audios.</p>
